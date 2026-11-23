@@ -1,6 +1,7 @@
 import type { RosterEntry } from "./league-types";
 import type { EditableLeagueState } from "./league-state";
 import { hasReachedMoment, type LeagueMoment } from "./league-moments";
+import { dpeActivationTiming } from "./dpe-rules";
 import { seasonEndYear } from "./season-time";
 import { isAnnualTeamOptionContract } from "./team-option-contract";
 
@@ -154,7 +155,7 @@ export function applyRosterCorrections({
       contract,
       state: "active",
       slot: addition.slot,
-      ...(addition.slot === "dpe" ? { dpeActivatedAfterDeadline: hasReachedMoment(leagueMoment, "trade_deadline") } : {}),
+      ...(addition.slot === "dpe" ? dpeActivationTiming(leagueMoment) : {}),
       teamCode,
       contractStartSeason: seasonName,
     }, seasonName);

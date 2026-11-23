@@ -88,8 +88,8 @@ export function buildLeagueTransitionPreview(input: {
   if (transition === "trade_deadline") {
     preview.newPossibilities.push("Si aprono i buyout dei giocatori attivi, con sconto del 20% sul residuo, e l'estinzione anticipata dei contratti già tagliati, senza sconto.");
     preview.closedPossibilities.push("Si chiudono gli scambi.");
-    preview.newPossibilities.push("Si apre il reintegro anticipato, fino alla Chiusura free agency, delle sole DPE esercitate prima della trade deadline.");
-    preview.warnings.push("Le nuove DPE esercitate dopo la trade deadline non potranno essere reintegrate anticipatamente e mostreranno il bollino NO R. fino alla Chiusura free agency.");
+    preview.newPossibilities.push("Si apre il reintegro anticipato, fino alla Chiusura free agency, delle sole DPE esercitate dal Termine asta e prima della trade deadline.");
+    preview.warnings.push("Le DPE non reintegrabili anticipatamente mostrano il bollino NO R. finché il giocatore resta in DPE.");
   }
 
   if (transition === "buyout_end") {

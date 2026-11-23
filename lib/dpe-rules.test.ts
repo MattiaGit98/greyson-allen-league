@@ -14,22 +14,24 @@ const disabledPlayer: RosterEntry = {
 };
 
 describe("impatto della disabled player exception", () => {
-  it("mostra NO R. soltanto per la DPE in essere dopo la deadline e prima della chiusura", () => {
+  it("distingue il bollino permanente dalla finestra di reintegro anticipato", () => {
     const late = { ...disabledPlayer, dpeActivatedAfterDeadline: true };
+    const preAuction = { ...disabledPlayer, dpeActivatedAfterAuction: false, dpeActivatedAfterDeadline: false };
+    expect(shouldShowDpeNoReintegrationBadge(late)).toBe(true);
+    expect(shouldShowDpeNoReintegrationBadge(preAuction)).toBe(true);
+    expect(shouldShowDpeNoReintegrationBadge(disabledPlayer)).toBe(false);
     for (const moment of ["trade_deadline", "buyout_end"] as const) {
-      expect(shouldShowDpeNoReintegrationBadge(late, moment)).toBe(true);
       expect(canReintegrateDpe(late, moment)).toBe(false);
+      expect(canReintegrateDpe(preAuction, moment)).toBe(false);
       expect(canReintegrateDpe(disabledPlayer, moment)).toBe(true);
       expect(canReintegrateDpe({ ...disabledPlayer, dpeActivatedAfterDeadline: false }, moment)).toBe(true);
-      expect(shouldShowDpeNoReintegrationBadge(disabledPlayer, moment)).toBe(false);
     }
     for (const moment of ["offseason_start", "team_option_deadline", "auction_start", "auction_completed", "contract_delivery", "free_agency_end", "free_agency_reopening"] as const) {
-      expect(shouldShowDpeNoReintegrationBadge(late, moment)).toBe(false);
       expect(canReintegrateDpe(disabledPlayer, moment)).toBe(false);
       expect(canReintegrateDpe(late, moment)).toBe(false);
     }
-    expect(shouldShowDpeNoReintegrationBadge({ ...late, state: "cut" }, "trade_deadline")).toBe(false);
-    expect(shouldShowDpeNoReintegrationBadge({ ...late, slot: "regular" }, "trade_deadline")).toBe(false);
+    expect(shouldShowDpeNoReintegrationBadge({ ...late, state: "cut" })).toBe(false);
+    expect(shouldShowDpeNoReintegrationBadge({ ...late, slot: "regular" })).toBe(false);
   });
 
   it("mantiene separati NO R. e il marchio del reintegro automatico", () => {
@@ -37,7 +39,7 @@ describe("impatto della disabled player exception", () => {
     expect(shouldShowDpeBadge(late, "2026/27", "trade_deadline")).toBe(false);
     const automatic = { ...late, slot: "regular" as const, dpeActivatedAfterDeadline: undefined, dpeSeasonEndReintegratedSeasons: ["2026/27"] };
     expect(shouldShowDpeBadge(automatic, "2027/28", "offseason_start")).toBe(true);
-    expect(shouldShowDpeNoReintegrationBadge(automatic, "offseason_start")).toBe(false);
+    expect(shouldShowDpeNoReintegrationBadge(automatic)).toBe(false);
   });
 
   it("richiede una sola conferma con la nuova soglia, senza il vecchio minimo di 20 partite", () => {

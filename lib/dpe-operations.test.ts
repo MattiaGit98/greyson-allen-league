@@ -95,7 +95,19 @@ describe("reintegro DPE anticipato", () => {
     const entries = applyDpeActivation({ ...input, rosterEntries: [target], playerName: target.name });
     expect(entries[0].dpeActivatedAfterDeadline).toBe(true);
     expect(() => applyEarlyDpeReintegration({ ...input, rosterEntries: entries, playerName: target.name }))
-      .toThrow(/esercitata dopo la trade deadline/);
+      .toThrow(/dal Termine asta e prima della trade deadline/);
+  });
+
+  it("distingue una nuova DPE di offseason da una esercitata al Termine asta", () => {
+    const activate = (leagueMoment: "offseason_start" | "auction_completed") => applyDpeActivation({
+      ...input, rosterEntries: [target], playerName: target.name, leagueMoment,
+    });
+    const beforeAuction = activate("offseason_start");
+    expect(beforeAuction[0]).toMatchObject({ dpeActivatedAfterAuction: false, dpeActivatedAfterDeadline: false });
+    expect(() => applyEarlyDpeReintegration({ ...input, rosterEntries: beforeAuction, playerName: target.name })).toThrow(/dal Termine asta/);
+    const afterAuction = activate("auction_completed");
+    expect(afterAuction[0]).toMatchObject({ dpeActivatedAfterAuction: true, dpeActivatedAfterDeadline: false });
+    expect(applyEarlyDpeReintegration({ ...input, rosterEntries: afterAuction, playerName: target.name })[0].dpeActivatedAfterAuction).toBeUndefined();
   });
 
   it("aggiorna il blocco a ogni nuovo esercizio senza riusare la vecchia idoneità", () => {

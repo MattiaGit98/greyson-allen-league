@@ -506,6 +506,7 @@ function validRosterEntry(entry: EditableLeagueState["rosterEntries"][number]) {
     && typeof entry.contract === "string"
     && (entry.state === "active" || entry.state === "cut")
     && (entry.dpeActivatedAfterDeadline === undefined || typeof entry.dpeActivatedAfterDeadline === "boolean")
+    && (entry.dpeActivatedAfterAuction === undefined || typeof entry.dpeActivatedAfterAuction === "boolean")
     && ["regular", "two_way", "g_league", "dpe"].includes(entry.slot),
   );
 }

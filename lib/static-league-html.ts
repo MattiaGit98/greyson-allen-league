@@ -85,7 +85,7 @@ function renderTeams(input: StaticLeagueHtmlInput) {
         ${renderRosterGroup(`Two-way (${twoWay.length}/${getRosterSlotLimits(input).two_way})`, twoWay)}
         ${renderRosterGroup(`G-League (${gLeague.length}/3)`, gLeague)}
         ${renderDraftAssets(assets, nextDraftYear)}
-        ${renderRosterGroup("Disabled player exception", dpe, false, input.leagueMoment)}
+        ${renderRosterGroup("Disabled player exception", dpe)}
         ${renderRosterGroup("Tagliati", cut, true)}
         <h3>Qualifying offer</h3>${table(["Giocatore", "Importo"], rights.map((right) => [right.playerName, right.qualifyingAmount]))}
       </div>
@@ -93,9 +93,9 @@ function renderTeams(input: StaticLeagueHtmlInput) {
   }).join("")}</div>`;
 }
 
-function renderRosterGroup(title: string, entries: RosterEntry[], cutPlayers = false, moment?: LeagueMoment) {
+function renderRosterGroup(title: string, entries: RosterEntry[], cutPlayers = false) {
   return `<h3>${e(title)}</h3>${table(["Giocatore", cutPlayers ? "S.P./B.O./E.A." : "Ruolo", "Scadenza", "Costo"], entries.map((entry) => [
-    entry.name + (moment && shouldShowDpeNoReintegrationBadge(entry, moment) ? " · NO R." : ""),
+    entry.name + (shouldShowDpeNoReintegrationBadge(entry) ? " · NO R." : ""),
     cutPlayers ? (entry.stretchProvisionApplied || entry.buyoutApplied ? "X" : "—") : entry.role ?? "X",
     entry.contract || "—",
     entry.cost,

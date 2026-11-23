@@ -46,7 +46,13 @@ beforeEach(() => vi.clearAllMocks());
 describe("controlli server delle operazioni DPE", () => {
   it("non consente di aggirare il blocco NO R. inviando direttamente il form", async () => {
     setup("trade_deadline", { dpeActivatedAfterDeadline: true });
-    await expect(applyDpeOperation(form("dpe_reintegrate"))).rejects.toThrow(/DPE in essere.*dopo la trade deadline/);
+    await expect(applyDpeOperation(form("dpe_reintegrate"))).rejects.toThrow(/dal Termine asta e prima della trade deadline/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+  });
+
+  it("blocca anche una nuova DPE esercitata prima del Termine asta", async () => {
+    setup("trade_deadline", { dpeActivatedAfterAuction: false, dpeActivatedAfterDeadline: false });
+    await expect(applyDpeOperation(form("dpe_reintegrate"))).rejects.toThrow(/dal Termine asta/);
     expect(mocks.persist).not.toHaveBeenCalled();
   });
 

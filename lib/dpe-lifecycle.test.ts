@@ -37,7 +37,7 @@ describe("regressioni DPE lungo il ciclo della lega", () => {
     const before = state([player("DPE tardiva", { contract: "28" })]);
     const activated = applyDpeActivation({ rosterEntries: before.rosterEntries, teamCode: "AAA", playerName: "DPE tardiva", seasonName: "2026/27", leagueMoment: "trade_deadline" });
     const after = { ...before, rosterEntries: activated };
-    expect(shouldShowDpeNoReintegrationBadge(activated[0], "trade_deadline")).toBe(true);
+    expect(shouldShowDpeNoReintegrationBadge(activated[0])).toBe(true);
     const undone = buildMovementReversal(after, before, after);
     expect(undone.rosterEntries[0].dpeActivatedAfterDeadline).toBeUndefined();
     const redone = buildMovementReversal(undone, after, before);
@@ -46,16 +46,16 @@ describe("regressioni DPE lungo il ciclo della lega", () => {
     const transferred = applyValidatedTrade(after, { playerMoves: [{ stateIndex: 0, toTeamCode: "BBB", destinationSlot: "dpe" }], pickMoves: [], pickClauses: [], existingClauseChanges: [], qualifyingOfferMoves: [], cuts: [] });
     const late = transferred.rosterEntries[0];
     expect(late).toMatchObject({ teamCode: "BBB", dpeActivatedAfterDeadline: true });
-    expect(shouldShowDpeNoReintegrationBadge(late, "free_agency_end")).toBe(false);
+    expect(shouldShowDpeNoReintegrationBadge(late)).toBe(true);
     const cut = applyContextualContractCut(late, 2027, "trade_deadline");
     expect(cut.dpeActivatedAfterDeadline).toBeUndefined();
-    expect(shouldShowDpeNoReintegrationBadge(cut, "trade_deadline")).toBe(false);
+    expect(shouldShowDpeNoReintegrationBadge(cut)).toBe(false);
     const advanced = calculateLeagueAdvance({ ...transferred, seasonName: "2026/27" });
     const automatic = advanced.rosterEntries[0];
     expect(automatic).toMatchObject({ slot: "regular", dpeSeasonEndReintegratedSeasons: ["2026/27"] });
     expect(automatic.dpeActivatedAfterDeadline).toBeUndefined();
     expect(shouldShowDpeBadge(automatic, "2027/28", "offseason_start")).toBe(true);
-    expect(shouldShowDpeNoReintegrationBadge(automatic, "offseason_start")).toBe(false);
+    expect(shouldShowDpeNoReintegrationBadge(automatic)).toBe(false);
     expect(freeReleaseReasonAvailability("under_half_games", "offseason_start", automatic, "2027/28").available).toBe(false);
   });
   it("esenta tutte le DPE solo dal cap corrente e restituisce solo il costo del reintegrato", () => {
@@ -160,6 +160,8 @@ describe("regressioni DPE lungo il ciclo della lega", () => {
     expect(reopened).toContain("1 G / 1 A / 0 C");
     const lateInput = { ...input, rosterEntries: input.rosterEntries.map((entry) => ({ ...entry, dpeActivatedAfterDeadline: true })) };
     expect(renderStaticLeagueHtml({ ...lateInput, leagueMoment: "trade_deadline" })).toContain("DPE 1 · NO R.");
-    expect(renderStaticLeagueHtml({ ...lateInput, leagueMoment: "free_agency_end" })).not.toContain("NO R.");
+    expect(renderStaticLeagueHtml({ ...lateInput, leagueMoment: "free_agency_end" })).toContain("DPE 1 · NO R.");
+    const preAuctionInput = { ...input, rosterEntries: input.rosterEntries.map((entry) => ({ ...entry, dpeActivatedAfterAuction: false })) };
+    expect(renderStaticLeagueHtml({ ...preAuctionInput, leagueMoment: "offseason_start" })).toContain("DPE 1 · NO R.");
   });
 });

@@ -35,6 +35,8 @@ export type RosterEntry = {
   dpeAppliedSeasons?: string[];
   /** Blocco riferito soltanto alla DPE attualmente in essere, esercitata dopo la deadline. */
   dpeActivatedAfterDeadline?: boolean;
+  /** Fase della DPE in essere; se assente, la DPE già registrata si considera successiva all'asta. */
+  dpeActivatedAfterAuction?: boolean;
   /** Annate in cui la DPE è stata reintegrata automaticamente a Fine stagione. */
   dpeSeasonEndReintegratedSeasons?: string[];
   scheduledSeasonEndCut?: string;

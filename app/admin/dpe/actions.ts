@@ -39,7 +39,7 @@ export async function applyDpeOperation(formData: FormData) {
   if (season.error || !season.data) fail(season.error?.message ?? "Nessuna stagione attiva.");
   const leagueMoment = leagueMomentFromSeason(season.data);
   if (operation === "dpe_activate" && !operationWindows.dpeActivation(leagueMoment)) fail("La DPE è disponibile dall'inizio dell'offseason alla Chiusura free agency della prima fase, ma non durante l'asta.");
-  if (operation === "dpe_reintegrate" && !operationWindows.dpeReintegration(leagueMoment)) fail("Il reintegro anticipato è disponibile dalla Trade deadline alla Chiusura free agency della prima fase, solo per DPE esercitate prima della deadline.");
+  if (operation === "dpe_reintegrate" && !operationWindows.dpeReintegration(leagueMoment)) fail("Il reintegro anticipato è disponibile dalla Trade deadline alla Chiusura free agency della prima fase, solo per DPE esercitate dal Termine asta e prima della deadline.");
   if (operation === "dpe_activate" && !confirmed) fail(`Spunta la conferma: ${dpeRequirementsConfirmation}.`);
 
   const state = await loadEditableLeagueState();

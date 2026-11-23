@@ -786,7 +786,7 @@ function PlayerDataRow({
     <div className={`data-row ${pendingAuctionContract ? "pending-auction-contract" : ""} ${highlighted ? "player-search-match" : ""}`}>
       <strong className="roster-player-identity">
         <span>{entry.name}</span>
-        {shouldShowDpeNoReintegrationBadge(entry, leagueMoment) && (
+        {shouldShowDpeNoReintegrationBadge(entry) && (
           <i className="player-flag roster-no-reintegration-flag" aria-label="Reintegro anticipato non consentito">NO R.</i>
         )}
         {shouldShowDpeBadge(entry, seasonName, leagueMoment) && (

@@ -154,6 +154,7 @@ export function applyStandardContractCut<T extends RosterEntry>(
     scheduledSeasonEndCut: undefined,
     playoffTeamOptionUsedSeason: undefined,
     dpeActivatedAfterDeadline: undefined,
+    dpeActivatedAfterAuction: undefined,
   };
 }
 

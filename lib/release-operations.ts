@@ -61,6 +61,7 @@ function consolidatedContract<T extends RosterEntry>(entry: T, currentSeasonEndY
     ...entry, state: "cut", slot: "regular", cost, contract: String(currentSeasonEndYear).slice(-2),
     buyoutApplied: true, scheduledSeasonEndCut: undefined, playoffTeamOptionUsedSeason: undefined,
     dpeActivatedAfterDeadline: undefined,
+    dpeActivatedAfterAuction: undefined,
   };
 }
 
@@ -74,6 +75,7 @@ export function applyFreeRelease<T extends RosterEntry>(entry: T, currentSeasonE
     state: "cut",
     slot: "regular",
     dpeActivatedAfterDeadline: undefined,
+    dpeActivatedAfterAuction: undefined,
     scheduledSeasonEndCut: undefined,
     playoffTeamOptionUsedSeason: undefined,
   };

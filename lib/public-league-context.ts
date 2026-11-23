@@ -50,7 +50,7 @@ export function buildPublicLeagueContext(state: EditableLeagueState, season: Pub
           : publicContractText(entry.contract),
       costo: entry.cost,
       bollini: [
-        ...(shouldShowDpeNoReintegrationBadge(entry, moment) ? ["NO R."] : []),
+        ...(shouldShowDpeNoReintegrationBadge(entry) ? ["NO R."] : []),
         ...(shouldShowDpeBadge(entry, season.name, moment) ? ["DPE"] : []),
         ...(entry.state === "active" && entry.playoffTeamOptionUsedSeason ? ["PLAYOFF"] : []),
         ...(shouldShowScheduledCutBadge(entry, season.name, moment) ? ["T.P."] : []),

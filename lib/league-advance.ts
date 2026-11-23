@@ -118,6 +118,7 @@ function calculateLeagueAdvanceCore(input: LeagueAdvanceInput) {
       endedPreviousSeasonInGLeague: entry.state === "active" && entry.slot === "g_league",
       twoWayPromotionLocked: false,
       dpeActivatedAfterDeadline: undefined,
+      dpeActivatedAfterAuction: undefined,
       dpeAppliedSeasons: entry.state === "active" && entry.slot === "dpe"
         ? [input.seasonName]
         : entry.dpeAppliedSeasons?.includes(input.seasonName) ? [input.seasonName] : undefined,
