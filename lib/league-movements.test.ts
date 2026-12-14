@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildMovementReversal,
   draftChoiceBelongsToSeason,
@@ -6,8 +6,12 @@ import {
   movementReversalSlotErrors,
   movementUndoMetadataFromState,
   movementUndoWindowError,
+  persistLeagueMovement,
+  persistLeagueMovements,
 } from "./league-movements";
 import type { EditableLeagueState } from "./league-state";
+import { fullMovementDetail } from "./movement-display";
+import { splitMovementSummary } from "./movement-recap";
 
 function state(teamCode: string): EditableLeagueState {
   return {
@@ -15,6 +19,26 @@ function state(teamCode: string): EditableLeagueState {
     rosterEntries: [{ name: "Player", teamCode, cost: 10, contract: "28", state: "active", slot: "regular" }],
   };
 }
+
+it("salva il nuovo dettaglio leggibile sia per un singolo movimento sia in gruppo, conservando i dati tecnici", async () => {
+  const before = state("AAA");
+  const after = { ...before, rosterEntries: [{ ...before.rosterEntries[0], slot: "dpe" as const }] };
+  const summary = "Player: esercizio dpe per AAA; Roster → DPE";
+  const rpc = vi.fn().mockResolvedValue({ error: null });
+  const client = { rpc } as unknown as Parameters<typeof persistLeagueMovement>[0];
+
+  await persistLeagueMovement(client, before, after, "dpe_activate", summary);
+  const single = rpc.mock.calls[0][1];
+  expect(single.expected_before_state).toEqual(before);
+  expect(single.next_state).toEqual(after);
+  expect(splitMovementSummary(single.movement_summary).technical).toBe(summary);
+  expect(fullMovementDetail("dpe_activate", single.movement_summary)).toBe("Player: esercizio dpe per AAA");
+
+  await persistLeagueMovements(client, before, after, [{ before, after, operationType: "dpe_activate", summary }]);
+  expect(rpc.mock.calls[1][1].movement_rows[0]).toMatchObject({
+    before_state: before, after_state: after, summary: single.movement_summary,
+  });
+});
 
 describe("movement reversal", () => {
   it("restores a traded player when the affected player is unchanged", () => {

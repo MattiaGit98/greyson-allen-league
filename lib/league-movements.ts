@@ -4,6 +4,7 @@ import { hasReachedMoment, operationWindows, type LeagueMoment } from "./league-
 import { changedSlotTeamCodes, findAllSlotOverflows, slotOverflowMessage } from "./roster-slot-limits";
 import { salaryCapWarningsForSpaces } from "./cap-override";
 import { entriesForDpeAdjustedCap } from "./dpe-rules";
+import { withSimplifiedMovementRecap } from "./movement-recap";
 import { calculateCapSpace, followingSeasonName, shouldCountTeamOptions } from "./season-time";
 import type { createSupabaseServerClient } from "./supabase/server";
 import {
@@ -45,7 +46,7 @@ export async function persistLeagueMovement(
     expected_before_state: before,
     next_state: cleanedAfter,
     movement_type: operationType,
-    movement_summary: summary,
+    movement_summary: withSimplifiedMovementRecap(operationType, summary),
   });
 }
 
@@ -89,7 +90,7 @@ export async function persistLeagueMovements(
       before_state: movement.before,
       after_state: movement.after,
       operation_type: movement.operationType,
-      summary: movement.summary,
+      summary: withSimplifiedMovementRecap(movement.operationType, movement.summary),
       season_name: movement.seasonName ?? null,
       undo_before_moment: movement.undoBeforeMoment ?? null,
     })),

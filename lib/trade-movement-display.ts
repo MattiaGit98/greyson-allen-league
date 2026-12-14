@@ -1,3 +1,5 @@
+export { withMovementRecap as withTradeMovementRecap, splitMovementSummary as splitTradeMovementSummary } from "./movement-recap";
+
 type TradeTeamDetail = {
   outgoing: string[];
   incoming: string[];

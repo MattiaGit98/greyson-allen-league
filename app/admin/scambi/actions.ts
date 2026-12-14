@@ -11,6 +11,8 @@ import { loadHistoryCompetitionState } from "@/lib/history-competition-store";
 import { loadEditableLeagueState } from "@/lib/league-state";
 import { hasReachedMoment, leagueMomentFromSeason, operationWindows, tradeDeadlineHasPassed, tradesAreSuspendedForAuction } from "@/lib/league-moments";
 import { persistLeagueMovement } from "@/lib/league-movements";
+import { pickTitle, tradeSimulationRecap } from "@/lib/trade-recap";
+import { withTradeMovementRecap } from "@/lib/trade-movement-display";
 import { tradedPostAuctionContractDraftNames } from "@/lib/post-auction-contracts";
 import { removeRolelessPlayersLeavingRosters } from "@/lib/roleless-player-list";
 import { countRosterRoles } from "@/lib/rules/roster";
@@ -560,7 +562,33 @@ export async function registerTrade(formData: FormData) {
     ? `Sign and trade ${participantCodes.join(" ↔ ")}`
     : `Scambio ${participantCodes.join(" ↔ ")}`;
   const summary = `${heading}: ${movementDetails.join("; ")}`;
-  const movementSummary = capOverrideSummary(summary, capWarnings, false);
+  // Il recap pubblico usa soltanto dati verificati e lo stesso formato della conferma.
+  const recap = tradeSimulationRecap({
+    teams: state.teams,
+    participantCodes,
+    playerMoves: playerMoves.map((move) => ({ ...move, name: activePlayers.get(move.id)!.entry.name })),
+    pickMoves: pickMoves.map((move) => ({ ...move, originOrOverall: picks.get(move.id)!.pick.originOrOverall })),
+    pickClauses: pickClauses.map((clause) => ({
+      ...clause,
+      pickTitle: pickTitle(picks.get(clause.pickId)!.pick),
+      counterpartyTitle: clause.counterpartyPickId ? pickTitle(picks.get(clause.counterpartyPickId)!.pick) : null,
+      counterpartyTeamCode: clause.counterpartyOwnerTeamCode ?? null,
+    })),
+    existingClauseAgreements: [...existingAgreements.values()],
+    existingClauseChanges: evaluatedExistingClauseChanges,
+    qualifyingOfferMoves: qualifyingOfferMoves.map((move) => {
+      const { right } = qualifyingOffers.get(move.id)!;
+      return { ...move, playerName: right.playerName, amount: right.qualifyingAmount };
+    }),
+    cuts: cuts.map((cut) => ({ ...cut, name: activePlayers.get(cut.id)!.entry.name })),
+    promotions: promotions.map((promotion) => ({ ...promotion, name: activePlayers.get(promotion.id)!.entry.name })),
+    stretches: resolvedStretches.stretches,
+  });
+  const confirmedRecap = formData.get("confirmed_trade_recap");
+  if (typeof confirmedRecap === "string" && confirmedRecap.replace(/\r\n?/g, "\n") !== recap) {
+    fail("Il riepilogo dello scambio è cambiato. Aggiorna il pannello e controlla di nuovo prima di confermare.");
+  }
+  const movementSummary = withTradeMovementRecap(capOverrideSummary(summary, capWarnings, false), recap);
   const synchronizedHistory = synchronizeUnassignedDraftOwners(
     history.competitions.Draft,
     nextState.draftAssets,

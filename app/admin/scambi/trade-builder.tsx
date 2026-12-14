@@ -18,6 +18,7 @@ import { getRosterSlotLimits } from "@/lib/roster-slot-limits";
 import type { ExistingTradeClauseAgreement } from "@/lib/trade-state";
 import { signAndTradeTransfersNewSigning, type SignAndTradeRequest } from "@/lib/sign-and-trade";
 import type { TradeStretchContract, TradeStretchMove } from "@/lib/trade-stretch";
+import { formatTeamName, pickClauseAgreementLabel, pickTitle, slotLabel, teamName, tradeSimulationRecap } from "@/lib/trade-recap";
 import { reconcileTradePickClauses, tradeClausePickOptions } from "@/lib/trade-clause-selection";
 
 type RosterPlayer = {
@@ -611,7 +612,7 @@ export function TradeBuilder({
                   </div>
                 </header>
                 <div className="auction-modal-body trade-confirmation-body">
-                  <textarea value={readableTradeRecap} readOnly aria-label="Recap dello scambio da confermare" />
+                  <textarea name="confirmed_trade_recap" value={readableTradeRecap} readOnly aria-label="Recap dello scambio da confermare" />
                   <label className="trade-confirmation-correction">
                     <input
                       type="checkbox"
@@ -1326,147 +1327,12 @@ function AssetList({
   );
 }
 
-function formatTeamName(name: string) {
-  return name
-    .toLocaleLowerCase("it-IT")
-    .replace(/(^|[\s'-])\p{L}/gu, (letter) => letter.toLocaleUpperCase("it-IT"));
-}
-
-function teamName(code: string, teams: TradeTeam[]) {
-  return formatTeamName(teams.find((team) => team.code === code)?.name ?? code);
-}
-
-function slotLabel(slot: TradeSlot) {
-  if (slot === "two_way") return "Two-way";
-  if (slot === "g_league") return "G-League";
-  if (slot === "dpe") return "DPE";
-  return "Roster";
-}
-
 function playerOptionLabel(player: Pick<RosterPlayer, "name" | "cost" | "slot" | "contract" | "role">) {
   return `${player.name} · ${player.cost} · ${slotLabel(player.slot)} · ${player.contract} · ${player.role ?? "X"}`;
 }
 
-export function tradeSimulationRecap({
-  stretches = [],
-  teams,
-  participantCodes,
-  playerMoves,
-  pickMoves,
-  pickClauses,
-  existingClauseChanges,
-  qualifyingOfferMoves,
-  cuts,
-  promotions,
-  existingClauseAgreements,
-}: {
-  teams: TradeTeam[];
-  participantCodes: string[];
-  playerMoves: PlayerMove[];
-  pickMoves: PickMove[];
-  pickClauses: PickClauseAgreement[];
-  existingClauseChanges: TradeExistingClauseChange[];
-  qualifyingOfferMoves: QualifyingOfferMove[];
-  cuts: CutMove[];
-  promotions: PromotionMove[];
-  existingClauseAgreements: ExistingTradeClauseAgreement[];
-  stretches?: TradeStretchMove[];
-}) {
-  const lines: string[] = [];
-  const movedPickIds = new Set(pickMoves.map((move) => move.id));
-  const describeStretch = (name: string, years: number, total: number) => {
-    const installment = Math.ceil(total / years);
-    return `${name}: ${years} rate da ${installment} ${installment === 1 ? "credito" : "crediti"}`;
-  };
-
-  participantCodes.forEach((teamCode) => {
-    const outgoing = [
-      ...playerMoves
-        .filter((move) => move.fromTeamCode === teamCode)
-        .map((move) => move.name),
-      ...pickMoves
-        .filter((move) => move.fromTeamCode === teamCode)
-        .map((move) => `Scelta ${pickTitle(move)}`),
-      ...qualifyingOfferMoves
-        .filter((move) => move.fromTeamCode === teamCode)
-        .map((move) => `Q.O. ${move.playerName} (${move.amount} crediti)`),
-    ];
-    const incoming = [
-      ...playerMoves
-        .filter((move) => move.toTeamCode === teamCode)
-        .map((move) => move.name),
-      ...pickMoves
-        .filter((move) => move.toTeamCode === teamCode)
-        .map((move) => `Scelta ${pickTitle(move)}`),
-      ...qualifyingOfferMoves
-        .filter((move) => move.toTeamCode === teamCode)
-        .map((move) => `Q.O. ${move.playerName} (${move.amount} crediti)`),
-    ];
-    const clauses = [
-      ...pickClauses.flatMap((clause) => {
-        const subjectMoved = movedPickIds.has(clause.pickId);
-        const subjectNote = `${subjectMoved ? "scelta ceduta" : "scelta"} ${clause.pickTitle}`;
-        const subjectOwner = pickMoves.find((move) => move.id === clause.pickId)?.toTeamCode ?? clause.pickOwnerTeamCode;
-        const counterpartOwner = pickMoves.find((move) => move.id === clause.counterpartyPickId)?.toTeamCode ?? clause.counterpartyTeamCode;
-        if (subjectOwner === teamCode) {
-          return [`Clausola inserita sulla ${subjectNote}: ${pickClauseAgreementLabel({ ...clause, counterpartyPostTradeOwnerTeamCode: counterpartOwner }, teams)}`];
-        }
-        if (counterpartOwner === teamCode && clause.counterpartyTitle) {
-          return [clause.clause === "swap"
-            ? `Controparte dello swap: ${clause.counterpartyTitle}, collegata alla ${subjectNote} (${teamName(subjectOwner, teams)})`
-            : `Protezione top ${clause.clause.replace("protected_top_", "")} sulla ${subjectNote} (${teamName(subjectOwner, teams)}); contropartita: ${clause.counterpartyTitle}`];
-        }
-        return [];
-      }),
-    ];
-    const removedClauses = existingClauseChanges.flatMap((change) => {
-      const agreement = existingClauseAgreements.find((item) => item.agreementId === change.agreementId);
-      if (!agreement || (agreement.subjectOwnerTeamCode !== teamCode && agreement.counterpartyOwnerTeamCode !== teamCode)) return [];
-      return [agreement.label];
-    });
-
-    if (lines.length) lines.push("");
-    lines.push(teamName(teamCode, teams).toUpperCase());
-    lines.push(`Cede: ${outgoing.length ? outgoing.join("; ") : "—"}`);
-    lines.push(`Riceve: ${incoming.length ? incoming.join("; ") : "—"}`);
-    const teamCuts = cuts.filter((cut) => cut.teamCode === teamCode);
-    const teamMovements = [
-      ...promotions.filter((move) => move.teamCode === teamCode),
-      ...playerMoves.filter((move) => move.toTeamCode === teamCode && move.sourceSlot !== move.destinationSlot),
-    ].map((move) => `${move.name}: ${slotLabel(move.sourceSlot)} → ${slotLabel(move.destinationSlot)}`);
-    const teamStretches = [
-      ...stretches.filter((stretch) => stretch.teamCode === teamCode)
-        .map((stretch) => describeStretch(stretch.name, stretch.years, stretch.residualCost)),
-      ...teamCuts.flatMap((cut) => cut.stretchYears ? [describeStretch(cut.name, cut.stretchYears, cut.stretchResidualCost ?? cut.cost)] : []),
-    ];
-    if (teamCuts.length) lines.push(`Tagli contestuali: ${teamCuts.map((cut) => cut.name).join("; ")}`);
-    if (teamMovements.length) lines.push(`Spostamenti contestuali: ${teamMovements.join("; ")}`);
-    if (teamStretches.length) lines.push(`Stretch contestuali: ${teamStretches.join("; ")}`);
-    if (clauses.length) lines.push(`Clausole inserite: ${clauses.join("; ")}`);
-    if (removedClauses.length) lines.push(`Clausole rimosse: ${removedClauses.join("; ")}`);
-  });
-  return lines.join("\n");
-}
-
-function pickTitle(pick: Pick<PickMove, "year" | "round" | "originOrOverall">) {
-  return `${pick.year} · ${pick.round} · ${pick.originOrOverall}`;
-}
-
 function pickOptionLabel(pick: DraftPick) {
   return `${pickTitle(pick)}${pick.label !== "Scelta" ? ` · ${pick.label}` : ""}${!pick.tradable ? " · non scambiabile" : ""}`;
-}
-
-function pickClauseAgreementLabel(agreement: PickClauseAgreement, teams: TradeTeam[]) {
-  if (agreement.clause === "none") return "";
-  const counterpartyOwner = agreement.counterpartyPostTradeOwnerTeamCode ?? agreement.counterpartyTeamCode;
-  const counterparty = agreement.counterpartyTitle && counterpartyOwner
-    ? `${agreement.counterpartyTitle} (${teamName(counterpartyOwner, teams)})`
-    : null;
-  if (agreement.clause === "swap") return `Diritto di swap con ${counterparty ?? "—"}`;
-  const protectedThrough = agreement.clause.replace("protected_top_", "");
-  return counterparty
-    ? `Protetta top ${protectedThrough}; contropartita: ${counterparty}`
-    : `Protetta top ${protectedThrough}`;
 }
 
 function formatSpace(value: number) {

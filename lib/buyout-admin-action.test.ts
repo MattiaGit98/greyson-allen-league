@@ -47,6 +47,20 @@ function setup(moment: LeagueMoment = "trade_deadline", target: Partial<RosterEn
 beforeEach(() => vi.clearAllMocks());
 
 describe("controlli server buyout", () => {
+  it.each([
+    ["buyout", "active", "Buyout registrato", 8],
+    ["early_termination", "cut", "Estinzione anticipata registrata", 10],
+  ] as const)("per %s rifiuta 4 crediti annui anche se il residuo supera la soglia e accetta 5", async (kind, state, success, resultingCost) => {
+    setup("trade_deadline", { state, contract: "28", cost: 4 });
+    await expect(applyRosterExitOperation(form(false, kind))).rejects.toThrow(/almeno 5 crediti/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+
+    setup("trade_deadline", { state, contract: "28", cost: 5 });
+    await expect(applyRosterExitOperation(form(false, kind))).rejects.toThrow(success);
+    expect(mocks.persist).toHaveBeenCalledOnce();
+    expect(mocks.persist.mock.calls[0][2].rosterEntries.at(-1)).toMatchObject({ cost: resultingCost, contract: "27" });
+  });
+
   it.each(["auction_start", "auction_completed", "contract_delivery", "buyout_end", "free_agency_end", "free_agency_reopening"] as const)("non salva fuori finestra a %s", async (moment) => {
     setup(moment);
     await expect(applyRosterExitOperation(form())).rejects.toThrow(/finestra dei buyout non è aperta/);

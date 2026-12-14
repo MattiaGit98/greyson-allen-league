@@ -5,6 +5,9 @@ import { isStretchUnavailable } from "./stretch-provision";
 export type ReleaseOperationKind = "cut" | "free_release" | "buyout" | "early_termination";
 export type ThreeYearValues = [number, number, number];
 
+type ConsolidationEntry = Pick<RosterEntry, "state" | "cost" | "contract" | "stretchProvisionApplied" | "buyoutApplied">;
+const minimumConsolidationCost = 5;
+
 /** Lo sconto del 20% si applica soltanto ai contratti non ancora tagliati. */
 export function buyoutCost(charges: readonly number[], alreadyCut = false) {
   const residual = charges.reduce((total, charge) => total + charge, 0);
@@ -15,7 +18,7 @@ export function buyoutCost(charges: readonly number[], alreadyCut = false) {
 }
 
 export function canApplyBuyout(
-  entry: Pick<RosterEntry, "state" | "contract" | "stretchProvisionApplied" | "buyoutApplied">,
+  entry: ConsolidationEntry,
   currentSeasonEndYear: number,
   charges: readonly number[],
 ) {
@@ -23,7 +26,7 @@ export function canApplyBuyout(
 }
 
 export function canApplyEarlyTermination(
-  entry: Pick<RosterEntry, "state" | "contract" | "stretchProvisionApplied" | "buyoutApplied">,
+  entry: ConsolidationEntry,
   currentSeasonEndYear: number,
   charges: readonly number[],
 ) {
@@ -31,27 +34,28 @@ export function canApplyEarlyTermination(
 }
 
 function canConsolidateContract(
-  entry: Pick<RosterEntry, "state" | "contract" | "stretchProvisionApplied" | "buyoutApplied">,
+  entry: ConsolidationEntry,
   currentSeasonEndYear: number,
   charges: readonly number[],
 ) {
   const shortExpiry = entry.contract.match(/\d{2}/)?.[0];
   const expiry = shortExpiry ? Math.floor(currentSeasonEndYear / 100) * 100 + Number(shortExpiry) : null;
   return !isStretchUnavailable(entry) && !isPendingContractAssignment(entry.contract)
+    && entry.cost >= minimumConsolidationCost
     && expiry !== null && expiry > currentSeasonEndYear
     && charges.filter((charge) => charge > 0).length > 1;
 }
 
 export function applyBuyout<T extends RosterEntry>(entry: T, currentSeasonEndYear: number, charges: readonly number[]): T {
   if (!canApplyBuyout(entry, currentSeasonEndYear, charges)) {
-    throw new Error("Il buyout richiede un giocatore attivo con più di una stagione residua già contrattualizzata e nessuna stretch provision o buyout/estinzione anticipata già applicati.");
+    throw new Error(`Il buyout richiede un giocatore attivo con un contratto da almeno ${minimumConsolidationCost} crediti, più di una stagione residua già contrattualizzata e nessuna stretch provision o buyout/estinzione anticipata già applicati.`);
   }
   return consolidatedContract(entry, currentSeasonEndYear, buyoutCost(charges));
 }
 
 export function applyEarlyTermination<T extends RosterEntry>(entry: T, currentSeasonEndYear: number, charges: readonly number[]): T {
   if (!canApplyEarlyTermination(entry, currentSeasonEndYear, charges)) {
-    throw new Error("L'estinzione anticipata richiede un giocatore già tagliato con più di una stagione residua già contrattualizzata e nessuna stretch provision o buyout/estinzione anticipata già applicati.");
+    throw new Error(`L'estinzione anticipata richiede un giocatore già tagliato con un contratto da almeno ${minimumConsolidationCost} crediti, più di una stagione residua già contrattualizzata e nessuna stretch provision o buyout/estinzione anticipata già applicati.`);
   }
   return consolidatedContract(entry, currentSeasonEndYear, buyoutCost(charges, true));
 }

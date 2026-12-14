@@ -168,10 +168,12 @@ describe("backup importabile della lega", () => {
 
   it("accetta un registro compatto senza cambiare formato o checksum", () => {
     const source = payload();
+    const summary = "Scambio AAA ↔ BBB: " + "Riepilogo tecnico; ".repeat(65)
+      + "\n\n--- GAL:RECAP:1 ---\nAAA\n\nCede:\n\n- Moved";
     source.movements = [compactMovementSnapshotsForBackup({
       id: "8d45ba5f-fbe1-4d42-b5ef-744eb0a27ace",
       operation_type: "scambio",
-      summary: "Scambio di prova",
+      summary,
       before_state: { rosterEntries: [{ name: "Moved", teamCode: "AAA" }, { name: "Other", teamCode: "CCC" }] },
       after_state: { rosterEntries: [{ name: "Moved", teamCode: "BBB" }, { name: "Other", teamCode: "CCC" }] },
       history_category: null,
@@ -188,6 +190,7 @@ describe("backup importabile della lega", () => {
 
     expect(parsed.formatVersion).toBe(2);
     expect(parsed.payload.movements).toHaveLength(1);
+    expect(parsed.payload.movements[0].summary).toBe(summary);
     expect(parsed.payload.movements[0].before_state.rosterEntries).toEqual([{ name: "Moved", teamCode: "AAA" }]);
     expect(parsed.payload.movements[0].after_state.rosterEntries).toEqual([{ name: "Moved", teamCode: "BBB" }]);
   });

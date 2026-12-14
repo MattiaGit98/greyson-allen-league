@@ -438,7 +438,7 @@ function parseMovement(input: unknown): ImportableMovement {
   return {
     id: movement.id,
     operation_type: movement.operation_type.slice(0, 120),
-    summary: movement.summary.slice(0, 1_000),
+    summary: movement.summary,
     before_state: beforeState,
     after_state: afterState,
     history_category: historyCategory,

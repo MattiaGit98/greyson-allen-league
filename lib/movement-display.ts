@@ -1,4 +1,5 @@
 import { tradeMovementPresentation } from "./trade-movement-display";
+import { splitMovementSummary } from "./movement-recap";
 
 const operationLabels: Record<string, string> = {
   acquisto_asta: "Acquisto asta",
@@ -89,6 +90,7 @@ export function movementSearchFilter(value: string) {
 
 export function conciseMovementDetail(operationType: string, summary: string) {
   const normalizedType = operationType.trim().toLocaleLowerCase("it-IT");
+  summary = splitMovementSummary(summary).technical;
   const forcedCap = /(?:^|[;·])\s*CAP FORZATO\s*$/i.test(summary);
   const detail = normalize(summary.replace(/\s*[;·]\s*CAP FORZATO\s*$/i, ""));
   let concise = detail;
@@ -126,9 +128,11 @@ export function conciseMovementDetail(operationType: string, summary: string) {
 }
 
 export function fullMovementDetail(operationType: string, summary: string) {
+  const { technical, recap } = splitMovementSummary(summary);
+  if (recap) return recap;
   return ["scambio", "sign_and_trade", "rettifica_admin_scambio"].includes(operationType.trim().toLocaleLowerCase("it-IT"))
-    ? tradeMovementPresentation(summary)?.full ?? summary
-    : summary;
+    ? tradeMovementPresentation(technical)?.full ?? technical
+    : technical;
 }
 
 function conciseAcquisition(value: string) {

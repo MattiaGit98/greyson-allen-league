@@ -6,6 +6,7 @@ import { leagueMomentFromSeason, operationWindows } from "@/lib/league-moments";
 import { auctionAssignmentReversalDuringAuction, buildMovementReversal, draftChoiceBelongsToSeason, movementReversalCapErrors, movementReversalSlotErrors, movementUndoMetadataFromState, movementUndoWindowError } from "@/lib/league-movements";
 import { loadEditableLeagueState, normalizeState } from "@/lib/league-state";
 import { movementOperationLabel } from "@/lib/movement-display";
+import { splitMovementSummary, withMovementRecap } from "@/lib/movement-recap";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { roleMinimumAffectedTeamCodes, roleMinimumRecoverySlotErrorForEntries, roleMinimumsWorsen } from "@/lib/role-minimums";
 import { movementReversalPreview } from "@/lib/movement-reversal-preview";
@@ -175,11 +176,14 @@ export async function revertMovement(formData: FormData) {
     fail(path, `${capErrors.join(" ")} L'annullamento non può essere registrato perché non rispetta il salary cap.`);
   }
   }
+  const { technical, recap } = splitMovementSummary(response.data.summary);
+  const reversalPrefix = `${movementOperationLabel(response.data.operation_type)} annullato:`;
+  const reversalSummary = `${reversalPrefix} ${technical}`;
   const reverted = await supabase.rpc("revert_league_state_movement", {
     requested_movement_id: movementId,
     expected_current_state: current,
     restored_state: restored,
-    requested_reversal_summary: `${movementOperationLabel(response.data.operation_type)} annullato: ${response.data.summary}`,
+    requested_reversal_summary: recap ? withMovementRecap(reversalSummary, `${reversalPrefix}\n\n${recap}`) : reversalSummary,
   });
   if (reverted.error) fail(path, reverted.error.message);
   ["/squadre", "/giocatori", "/movimenti", "/storico", "/admin", path, "/admin/draft", "/admin/storico", "/admin/asta", "/admin/contratti"].forEach((route) => revalidatePath(route));

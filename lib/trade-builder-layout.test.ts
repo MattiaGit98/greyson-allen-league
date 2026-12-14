@@ -27,6 +27,7 @@ vi.mock("@/lib/roster-slot-limits", async () => import("./roster-slot-limits"));
 vi.mock("@/lib/sign-and-trade", async () => import("./sign-and-trade"));
 vi.mock("@/lib/trade-stretch", async () => import("./trade-stretch"));
 vi.mock("@/lib/trade-clause-selection", async () => import("./trade-clause-selection"));
+vi.mock("@/lib/trade-recap", async () => import("./trade-recap"));
 
 type Props = Parameters<typeof TradeBuilder>[0];
 const teams: Props["teams"] = ["AAA", "BBB", "CCC", "DDD"].map((code) => ({
@@ -148,7 +149,7 @@ describe("squadre e clausole nel pannello condiviso degli scambi", () => {
     hooks.values[1] = [{ ...player, sourceSlot: "regular", destinationSlot: "regular", fromTeamCode: "AAA", toTeamCode: "BBB" }];
     const node = draw(input);
     const status = find<{ recap: string }>(node, (element) => typeof element.props.recap === "string");
-    const visible = "AAA\nCede: Giocatore\nRiceve: —\n\nBBB\nCede: —\nRiceve: Giocatore";
+    const visible = "AAA\n\nCede:\n\n- Giocatore\n\nRiceve:\n\n—\n\n\nBBB\n\nCede:\n\n—\n\nRiceve:\n\n- Giocatore";
     expect(status.props.recap).toBe(visible);
     const Component = status.type as (props: typeof status.props) => React.ReactNode;
     const previous = hooks.values;

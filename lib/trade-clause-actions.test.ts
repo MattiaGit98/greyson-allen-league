@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyLeagueState } from "./league-state";
 import { applyValidatedTrade, existingTradeClauseAgreements, tradePickId, type TradeTransactionPayload } from "./trade-state";
 import { registerTrade } from "../app/admin/scambi/actions";
+import { fullMovementDetail } from "./movement-display";
+import { splitTradeMovementSummary } from "./trade-movement-display";
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), load: vi.fn(), persist: vi.fn(), revalidate: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: mocks.client }));
@@ -27,6 +29,8 @@ vi.mock("@/lib/stretch-provision", async () => import("./stretch-provision"));
 vi.mock("@/lib/trade-stretch", async () => import("./trade-stretch"));
 vi.mock("@/lib/trade-state", async () => import("./trade-state"));
 vi.mock("@/lib/trade-clause-selection", async () => import("./trade-clause-selection"));
+vi.mock("@/lib/trade-recap", async () => import("./trade-recap"));
+vi.mock("@/lib/trade-movement-display", async () => import("./trade-movement-display"));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(decodeURIComponent(url)); } }));
 
@@ -55,15 +59,34 @@ function form(payload: TradeTransactionPayload) {
 beforeEach(() => vi.clearAllMocks());
 
 describe("salvataggio server delle clausole sui proprietari finali", () => {
+  const protectionRecap = [
+    "AAA", "", "Cede:", "", "—", "", "Riceve:", "", "—", "", "Clausole inserite:", "",
+    "- Protezione top 5 sulla scelta 2027 · 1° giro · BBB (Bbb); contropartita: 2028 · 2° giro · AAA",
+    "", "", "BBB", "", "Cede:", "", "—", "", "Riceve:", "", "—", "", "Clausole inserite:", "",
+    "- Clausola inserita sulla scelta 2027 · 1° giro · BBB: Protetta top 5; contropartita: 2028 · 2° giro · AAA (Aaa)",
+    "", "", "CCC", "", "Cede:", "", "—", "", "Riceve:", "", "—",
+  ].join("\n");
+
   it("salva una protezione senza cessione, con entrambe le facce della clausola", async () => {
     const { state, payload } = setup();
-    await expect(registerTrade(form(payload))).rejects.toThrow(/updated=.*Scambio registrato/);
+    const confirmed = form(payload);
+    confirmed.set("confirmed_trade_recap", protectionRecap.replaceAll("\n", "\r\n"));
+    await expect(registerTrade(confirmed)).rejects.toThrow(/updated=.*Scambio registrato/);
     expect(mocks.persist).toHaveBeenCalledOnce();
     const args = mocks.persist.mock.calls[0];
     expect(args[2].draftAssets[0]).toMatchObject({ teamCode: "BBB", clauseResolution: { role: "protected", threshold: 5 } });
     expect(args[2].draftAssets[1]).toMatchObject({ teamCode: "AAA", clauseResolution: { role: "protection_counterparty", threshold: 5 } });
     expect(state.draftAssets[0]).not.toHaveProperty("clauseResolution");
-    expect(args[4]).toContain("proprietari finali BBB ↔ AAA; a favore di AAA");
+    expect(splitTradeMovementSummary(args[4]).technical).toContain("proprietari finali BBB ↔ AAA; a favore di AAA");
+    expect(fullMovementDetail("scambio", args[4])).toBe(protectionRecap);
+  });
+
+  it("non salva se il recap confermato non corrisponde ai dati verificati", async () => {
+    const { payload } = setup();
+    const confirmed = form(payload);
+    confirmed.set("confirmed_trade_recap", protectionRecap.replaceAll("top 5", "top 3"));
+    await expect(registerTrade(confirmed)).rejects.toThrow(/riepilogo dello scambio è cambiato/);
+    expect(mocks.persist).not.toHaveBeenCalled();
   });
 
   it("accetta che entrambe le scelte siano appena ricevute nello scambio a tre", async () => {
