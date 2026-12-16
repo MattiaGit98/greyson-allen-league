@@ -8,8 +8,13 @@ import {
   cupTeamResult,
   emptyBracketMatch,
   formatCompetitionNumber,
+  playoffFinalMatch,
+  playoffFinalMatchCountError,
   sortedCupTeams,
+  updateBracketTeam,
+  withBracketWinner,
   type BracketContent,
+  type BracketMatchContent,
   type BracketTeamSlot,
   type CompetitionContent,
   type CompetitionContentMap,
@@ -74,7 +79,8 @@ function CompetitionForm({
   onChange: (content: CompetitionContent) => void;
 }) {
   const [state, action, pending] = useActionState(saveCompetitionContent, initialState);
-  const validationErrors = content.kind === "cup_group" ? cupGroupValidationErrors(content, teams.map((team) => team.code)) : [];
+  const validationErrors = content.kind === "cup_group" ? cupGroupValidationErrors(content, teams.map((team) => team.code))
+    : name === "Playoff" && !playoffFinalMatch(content) ? [playoffFinalMatchCountError] : [];
   return (
     <form action={action} className="content-editor-form competition-editor-form">
       <input type="hidden" name="competition_name" value={name} />
@@ -270,14 +276,13 @@ function BracketEditor({
   }
 
   function updateSlot(stageIndex: number, matchIndex: number, teamIndex: 0 | 1, patch: Partial<BracketTeamSlot>) {
+    updateMatch(stageIndex, matchIndex, (match) => updateBracketTeam(match, teamIndex, patch));
+  }
+
+  function updateMatch(stageIndex: number, matchIndex: number, updater: (match: BracketMatchContent) => BracketMatchContent) {
     updateStage(stageIndex, (stage) => ({
       ...stage,
-      matches: stage.matches.map((match, index) => {
-        if (index !== matchIndex) return match;
-        const teamsInMatch: [BracketTeamSlot, BracketTeamSlot] = [match.teams[0], match.teams[1]];
-        teamsInMatch[teamIndex] = { ...teamsInMatch[teamIndex], ...patch };
-        return { ...match, teams: teamsInMatch };
-      }),
+      matches: stage.matches.map((match, index) => index === matchIndex ? updater(match) : match),
     }));
   }
 
@@ -302,8 +307,9 @@ function BracketEditor({
                   {([0, 1] as const).map((teamIndex) => {
                     const slot = match.teams[teamIndex];
                     const opponentCode = match.teams[teamIndex === 0 ? 1 : 0].teamCode;
+                    const isWinner = match.winnerIndex === teamIndex;
                     return (
-                      <div className="bracket-admin-team" key={teamIndex}>
+                      <div className={`bracket-admin-team bracket-admin-team-current${isWinner ? " is-winner" : ""}`} key={teamIndex}>
                         <select value={slot.teamCode ?? ""} onChange={(event) => updateSlot(stageIndex, matchIndex, teamIndex, { teamCode: event.target.value || null })} aria-label={`Squadra ${teamIndex + 1}`}>
                           <option value="">Da definire</option>
                           <option value={bracketUnknownTeamCode}>X</option>
@@ -311,6 +317,13 @@ function BracketEditor({
                         </select>
                         <input className="bracket-score-input" value={slot.score} onChange={(event) => updateSlot(stageIndex, matchIndex, teamIndex, { score: event.target.value })} placeholder="Punti" aria-label={`Punteggio squadra ${teamIndex + 1}`} />
                         <label className="home-advantage-toggle"><input type="checkbox" checked={slot.homeAdvantage} onChange={(event) => updateSlot(stageIndex, matchIndex, teamIndex, { homeAdvantage: event.target.checked })} /><span>Casa</span></label>
+                        <label className="home-advantage-toggle">
+                          <input type="checkbox" checked={isWinner} disabled={!slot.teamCode || slot.teamCode === bracketUnknownTeamCode} aria-label={`Win squadra ${teamIndex + 1}`} onChange={(event) => {
+                            const winnerIndex = event.target.checked ? teamIndex : undefined;
+                            updateMatch(stageIndex, matchIndex, (current) => withBracketWinner(current, winnerIndex));
+                          }} />
+                          <span>Win</span>
+                        </label>
                       </div>
                     );
                   })}

@@ -22,7 +22,7 @@ export type BracketTeamSlot = {
   score: string;
   homeAdvantage: boolean;
 };
-export type BracketMatchContent = { teams: [BracketTeamSlot, BracketTeamSlot] };
+export type BracketMatchContent = { teams: [BracketTeamSlot, BracketTeamSlot]; winnerIndex?: 0 | 1 };
 export type BracketStageContent = { name: string; matches: BracketMatchContent[] };
 export type BracketContent = { kind: "bracket"; stages: BracketStageContent[] };
 export type CompetitionContent = RankingContent | CupGroupContent | BracketContent;
@@ -50,6 +50,32 @@ export function emptyBracketSlot(): BracketTeamSlot {
 
 export function emptyBracketMatch(): BracketMatchContent {
   return { teams: [emptyBracketSlot(), emptyBracketSlot()] };
+}
+
+export const playoffFinalMatchCountError = "L’ultimo turno del tabellone Playoff (la colonna più a destra) deve contenere una sola partita.";
+
+export function playoffFinalMatch(content: CompetitionContent): BracketMatchContent | null {
+  const matches = content.kind === "bracket" ? content.stages.at(-1)?.matches : undefined;
+  return matches?.length === 1 ? matches[0] : null;
+}
+
+export function updateBracketTeam(
+  match: BracketMatchContent,
+  index: 0 | 1,
+  patch: Partial<BracketTeamSlot>,
+): BracketMatchContent {
+  const teams: BracketMatchContent["teams"] = [...match.teams];
+  teams[index] = { ...teams[index], ...patch };
+  return withBracketWinner({ teams }, teams[index].teamCode === match.teams[index].teamCode ? match.winnerIndex : undefined);
+}
+
+export function withBracketWinner(match: BracketMatchContent, candidate: unknown): BracketMatchContent {
+  const { teams } = match;
+  if (candidate === 0 || candidate === 1) {
+    const code = teams[candidate].teamCode;
+    if (code && code !== bracketUnknownTeamCode) return { teams, winnerIndex: candidate };
+  }
+  return { teams };
 }
 
 export function defaultCompetitionContent(name: CompetitionName, teamCount: number): CompetitionContent {
@@ -109,7 +135,7 @@ export function normalizeCompetitionContent(
         matches: matches.map((rawMatch): BracketMatchContent => {
           const match = asRecord(rawMatch);
           const slots = Array.isArray(match?.teams) ? match.teams : [];
-          return {
+          return withBracketWinner({
             teams: [0, 1].map((index): BracketTeamSlot => {
               const slot = asRecord(slots[index]);
               const code = cleanText(slot?.teamCode, 20);
@@ -119,7 +145,7 @@ export function normalizeCompetitionContent(
                 homeAdvantage: slot?.homeAdvantage === true,
               };
             }) as [BracketTeamSlot, BracketTeamSlot],
-          };
+          }, match?.winnerIndex);
         }),
       };
     });

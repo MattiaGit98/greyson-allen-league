@@ -60,11 +60,8 @@ describe("scadenza contratti da rookie", () => {
 });
 
 describe("conferme dello storico prima dell’avanzamento", () => {
-  it("richiede il Roster vincitore soltanto alla riapertura della free agency", () => {
-    expect(historyConfirmationForTransition("free_agency_reopening")).toMatchObject({
-      field: "winner_roster_history_confirmed",
-      label: expect.stringContaining("Roster vincitore"),
-    });
+  it("non richiede più la conferma manuale del roster vincitore", () => {
+    expect(historyConfirmationForTransition("free_agency_reopening")).toBeNull();
     expect(historyConfirmationForTransition("free_agency_end")).toBeNull();
   });
 

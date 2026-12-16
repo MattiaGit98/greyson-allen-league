@@ -17,6 +17,8 @@ import {
 import { loadEditableLeagueState, type EditableLeagueState } from "@/lib/league-state";
 import { applyFreeAgencyEnd, applyTeamOptionDeadline, buildLeagueTransitionPreview, closeCurrentSeasonExtensionWindow } from "@/lib/league-transition";
 import { historyConfirmationForTransition } from "@/lib/phase-history-confirmation";
+import { resolveWinningRoster } from "@/lib/winning-roster";
+import type { HistoryWinningRosterContent } from "@/lib/history-competitions";
 import { savePhaseBackup } from "@/lib/phase-backups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { applyPostAuctionContractDrafts } from "@/lib/post-auction-contracts";
@@ -62,11 +64,15 @@ export async function advanceLeaguePhaseStep(formData: FormData) {
     loadCurrentHistoryImports(),
     loadPostAuctionContractDrafts(season.name),
   ]);
+  const winningRoster = transition === "season_end"
+    ? resolveWinningRoster(currentHistory.playoff, state.teams, state.rosterEntries)
+    : undefined;
   const preview = buildLeagueTransitionPreview({
     currentMoment,
     seasonName: season.name,
     state,
     currentHistorySeason: currentHistory.season,
+    winningRoster,
     contractDrafts,
   });
   if (preview.errors.length) phaseError(preview.errors.join(" "));
@@ -76,6 +82,7 @@ export async function advanceLeaguePhaseStep(formData: FormData) {
   if (backup.error || !backup.data) phaseError(`Backup non riuscito: ${backup.error?.message ?? "errore sconosciuto"}`);
 
   if (transition === "season_end") {
+    const winnerContent = winningRoster?.content ?? phaseError("Il roster vincitore non è disponibile.");
     const result = await performLeagueSeasonAdvance(
       supabase,
       season.id,
@@ -83,6 +90,7 @@ export async function advanceLeaguePhaseStep(formData: FormData) {
       currentMoment,
       state,
       currentHistory,
+      winnerContent,
     );
     if (result.error) phaseError(result.error);
     revalidateLeaguePages();
@@ -182,6 +190,7 @@ async function performLeagueSeasonAdvance(
   currentMoment: string,
   state: EditableLeagueState,
   currentHistory: Awaited<ReturnType<typeof loadCurrentHistoryImports>>,
+  winningRoster: HistoryWinningRosterContent,
 ) {
   const history = await loadHistoryCompetitionState();
   try {
@@ -208,7 +217,7 @@ async function performLeagueSeasonAdvance(
       playerList: advance.playerList,
       playerListStatus: "offseason" as const,
     };
-    const response = await supabase.rpc("advance_league_and_archive_competitions", {
+    const response = await supabase.rpc("advance_league_and_archive_winning_roster", {
       expected_state_payload: state,
       state_payload: nextState,
       requested_season_id: seasonId,
@@ -217,6 +226,8 @@ async function performLeagueSeasonAdvance(
       next_season_name: advance.nextSeasonName,
       history_payload: historyPayload,
       competition_payload: defaultCompetitionMap(state.teams.length),
+      expected_playoff: currentHistory.playoffSnapshot,
+      winning_roster: winningRoster,
     });
     return response.error ? { error: response.error.message, nextSeasonName: null } : { error: null, nextSeasonName: advance.nextSeasonName };
   } catch (error) {

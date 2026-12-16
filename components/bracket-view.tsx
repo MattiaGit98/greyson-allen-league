@@ -1,5 +1,5 @@
 export type BracketTeam = { name: string; score: string; homeAdvantage?: boolean };
-export type BracketMatch = { teams: BracketTeam[] };
+export type BracketMatch = { teams: BracketTeam[]; winnerIndex?: 0 | 1 };
 export type BracketStage = { name: string; matches: BracketMatch[] };
 
 export function BracketView({ stages }: { stages: BracketStage[] }) {
@@ -17,7 +17,7 @@ export function BracketView({ stages }: { stages: BracketStage[] }) {
                     return (
                       <div className={team ? "" : "empty"} key={teamIndex}>
                         <span>
-                          {team?.name || "Da definire"}
+                          {team?.name && match.winnerIndex === teamIndex ? <b>{team.name}</b> : team?.name || "Da definire"}
                           {team?.name && team.homeAdvantage && <sup className="home-advantage">(C)</sup>}
                         </span>
                         {team?.score !== "" && <strong>{team?.score}</strong>}

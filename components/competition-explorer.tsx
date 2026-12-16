@@ -101,6 +101,7 @@ function publicBracketStages(content: BracketContent, teams: CompetitionTeam[]):
   return content.stages.map((stage) => ({
     name: stage.name,
     matches: stage.matches.map((match) => ({
+      winnerIndex: match.winnerIndex,
       teams: match.teams.map((slot) => ({
         name: slot.teamCode === bracketUnknownTeamCode
           ? bracketUnknownTeamCode

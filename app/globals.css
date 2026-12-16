@@ -617,6 +617,9 @@ form[data-live-submitting="true"] button, form[data-live-submitting="true"] inpu
 .bracket-admin-team > select:focus, .bracket-score-input:focus { border-color: var(--green); }
 .home-advantage-toggle { display: grid; justify-items: center; gap: 2px; color: var(--muted); cursor: pointer; font-size: 7px; font-weight: 800; }
 .home-advantage-toggle input { margin: 0; accent-color: var(--green); }
+.bracket-admin-team-current { grid-template-columns: minmax(0, 1fr) 55px 37px 37px; }
+.bracket-admin-team-current .home-advantage-toggle { min-height: 34px; align-content: center; font-size: 9px; }
+.bracket-admin-team-current.is-winner > select { font-weight: 800; }
 .bracket-add-stage { justify-self: start; padding: 10px 14px; border: 1px solid var(--green); border-radius: 99px; background: var(--card); color: var(--green); cursor: pointer; font-size: 10px; font-weight: 900; }
 .home-advantage { margin-left: 3px; color: var(--orange); font-size: .72em; font-weight: 900; }
 .history-admin-toolbar { display: grid; grid-template-columns: minmax(180px, 250px) auto minmax(270px, 1fr); align-items: end; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,253,247,.88); }
@@ -1273,6 +1276,9 @@ form[data-live-submitting="true"] button, form[data-live-submitting="true"] inpu
   .cup-round-inputs > b { display: block; color: var(--green); font-size: 9px; }
   .bracket-admin-stages { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; padding: 0; }
   .bracket-admin-stage { border-right: 0; border-left: 0; border-radius: 0; }
+  .bracket-admin-team-current { grid-template-columns: minmax(0, 1fr) 44px 44px; }
+  .bracket-admin-team-current > select { grid-column: 1 / -1; }
+  .bracket-admin-team-current > .bracket-score-input { max-width: 85px; }
   .bracket-add-stage, .competition-editor-form > .notice, .competition-editor-form > .content-save-button { margin-right: 8px; margin-left: 8px; }
   .history-admin-toolbar { grid-template-columns: 1fr; margin-right: 8px; margin-left: 8px; }
   .history-create-season { grid-template-columns: 1fr; margin-right: 8px; margin-left: 8px; }

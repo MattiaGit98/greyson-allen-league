@@ -31,7 +31,7 @@ export async function loadHistoryCompetitionState() {
 }
 
 export async function loadCurrentHistoryImports() {
-  const { competitions, teams, season } = await loadCompetitionState();
+  const { competitions, teams, season, playoffSnapshot } = await loadCompetitionState();
   const teamByCode = new Map(teams.map((team) => [team.code, team.name]));
   const contents: Partial<Record<AutomaticallyArchivedHistoryName, HistoryEntryContent>> = {};
 
@@ -45,7 +45,7 @@ export async function loadCurrentHistoryImports() {
       contents[name] = currentBracketToHistory(source, teamByCode);
     }
   }
-  return { season: season.name, contents };
+  return { season: season.name, contents, playoff: competitions.Playoff, playoffSnapshot };
 }
 
 function currentRankingToHistory(
@@ -67,6 +67,7 @@ function currentBracketToHistory(
     stages: source.stages.map((stage) => ({
       name: stage.name,
       matches: stage.matches.map((match) => ({
+        winnerIndex: match.winnerIndex ?? null,
         teams: match.teams.map((slot) => ({
           teamName: slot.teamCode ? teamByCode.get(slot.teamCode) ?? slot.teamCode : "",
           score: slot.score,

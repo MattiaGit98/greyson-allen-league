@@ -3,7 +3,10 @@ import { buildAutomaticHistoryArchive } from "./history-archive";
 import {
   automaticallyArchivedHistoryNames,
   defaultHistoryEntryContent,
+  displayedHistoryBracketWinner,
   emptyHistoryCompetitionMap,
+  normalizeHistoryEntryContent,
+  type HistoryBracketMatch,
   type HistoryEntryContent,
 } from "./history-competitions";
 
@@ -44,5 +47,32 @@ describe("archiviazione automatica delle competizioni", () => {
     );
     const result = buildAutomaticHistoryArchive(history, { season: "2026/27", contents });
     expect(result["Regular season"]).toHaveLength(1);
+  });
+});
+
+describe("vincitori nei tabelloni storici", () => {
+  const teams: HistoryBracketMatch["teams"] = [
+    { teamName: "Alfa", score: "102,5", homeAdvantage: false },
+    { teamName: "Beta", score: "99", homeAdvantage: true },
+  ];
+
+  it("ricava la vincitrice dai punti nei tabelloni senza Win registrato", () => {
+    expect(displayedHistoryBracketWinner({ teams })).toBe(0);
+    expect(displayedHistoryBracketWinner({ teams: [teams[1], teams[0]] })).toBe(1);
+  });
+
+  it.each(["", "-", "99-102", "102.5"])("non presume un vincitore con punteggio mancante, non numerico o pari: %s", (score) => {
+    expect(displayedHistoryBracketWinner({ teams: [teams[0], { ...teams[1], score }] })).toBeUndefined();
+  });
+
+  it("non assegna la vittoria a un segnaposto", () => {
+    expect(displayedHistoryBracketWinner({ teams: [{ ...teams[0], teamName: "X" }, teams[1]] })).toBeUndefined();
+  });
+
+  it("negli archivi nuovi rispetta Win anche se diverso dai punti, e conserva l’assenza di un Win", () => {
+    const raw = { kind: "bracket", stages: [{ name: "Finale", matches: [{ teams, winnerIndex: 1 }, { teams, winnerIndex: null }] }] };
+    const normalized = normalizeHistoryEntryContent("Playoff", raw);
+    expect(normalized).toEqual(raw);
+    expect(normalized?.kind === "bracket" && normalized.stages[0].matches.map(displayedHistoryBracketWinner)).toEqual([1, undefined]);
   });
 });

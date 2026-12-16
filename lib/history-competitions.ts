@@ -16,7 +16,6 @@ export type HistoryCompetitionName = (typeof historyCompetitionNames)[number];
 export const manuallyEditableHistoryNames = [
   "Albo d'oro",
   "Numero titoli",
-  "Roster vincitore",
 ] as const satisfies readonly HistoryCompetitionName[];
 
 export const automaticallyArchivedHistoryNames = [
@@ -31,7 +30,8 @@ export const automaticallyArchivedHistoryNames = [
 export type AutomaticallyArchivedHistoryName = (typeof automaticallyArchivedHistoryNames)[number];
 export type HistoryRankingContent = { kind: "ranking"; positions: string[] };
 export type HistoryBracketSlot = { teamName: string; score: string; homeAdvantage: boolean };
-export type HistoryBracketMatch = { teams: [HistoryBracketSlot, HistoryBracketSlot] };
+// Assente nei tabelloni storici precedenti a Win; null se archiviato senza vincitore.
+export type HistoryBracketMatch = { teams: [HistoryBracketSlot, HistoryBracketSlot]; winnerIndex?: 0 | 1 | null };
 export type HistoryBracketStage = { name: string; matches: HistoryBracketMatch[] };
 export type HistoryBracketContent = { kind: "bracket"; stages: HistoryBracketStage[] };
 export type HistoryDraftRow = { pick: string; team: string; player: string };
@@ -77,6 +77,22 @@ export function emptyHistoryBracketSlot(): HistoryBracketSlot {
 
 export function emptyHistoryBracketMatch(): HistoryBracketMatch {
   return { teams: [emptyHistoryBracketSlot(), emptyHistoryBracketSlot()] };
+}
+
+export function displayedHistoryBracketWinner(match: HistoryBracketMatch): 0 | 1 | undefined {
+  if (match.winnerIndex !== undefined) return match.winnerIndex ?? undefined;
+  if (match.teams.some(({ teamName }) => !teamName.trim() || /^(x|da definire)$/i.test(teamName.trim()))) return;
+
+  const [first, second] = match.teams.map(({ score }) => parseHistoryBracketScore(score));
+  if (first === undefined || second === undefined || first === second) return;
+  return first > second ? 0 : 1;
+}
+
+function parseHistoryBracketScore(score: string): number | undefined {
+  const value = score.trim();
+  if (!/^[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/.test(value)) return;
+  const number = Number(value.includes(",") ? value.replace(/\./g, "").replace(",", ".") : value);
+  return Number.isFinite(number) ? number : undefined;
 }
 
 export function defaultHistoryEntryContent(name: HistoryCompetitionName): HistoryEntryContent {
@@ -160,12 +176,15 @@ export function normalizeHistoryEntryContent(name: HistoryCompetitionName, input
           matches: matches.map((rawMatch): HistoryBracketMatch => {
             const match = asRecord(rawMatch);
             const teams = Array.isArray(match?.teams) ? match.teams : [];
-            return {
-              teams: [0, 1].map((index): HistoryBracketSlot => {
-                const slot = asRecord(teams[index]);
-                return { teamName: cleanText(slot?.teamName, 120), score: cleanText(slot?.score, 30), homeAdvantage: slot?.homeAdvantage === true };
-              }) as [HistoryBracketSlot, HistoryBracketSlot],
-            };
+            const normalizedTeams = [0, 1].map((index): HistoryBracketSlot => {
+              const slot = asRecord(teams[index]);
+              return { teamName: cleanText(slot?.teamName, 120), score: cleanText(slot?.score, 30), homeAdvantage: slot?.homeAdvantage === true };
+            }) as [HistoryBracketSlot, HistoryBracketSlot];
+            const winnerIndex = match?.winnerIndex;
+            if (winnerIndex === null || ((winnerIndex === 0 || winnerIndex === 1) && normalizedTeams[winnerIndex].teamName)) {
+              return { teams: normalizedTeams, winnerIndex };
+            }
+            return { teams: normalizedTeams };
           }),
         };
       }),

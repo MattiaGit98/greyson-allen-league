@@ -15,6 +15,7 @@ import {
 import { isRookieExtensionDecisionDue } from "./team-option-contract";
 import { seasonEndYear } from "./season-time";
 import { getRosterSlotLimits, futureTwoWaySlotLimit } from "./roster-slot-limits";
+import type { resolveWinningRoster } from "./winning-roster";
 
 export type LeagueTransitionPreview = {
   transition: LeagueTransition;
@@ -31,6 +32,7 @@ export function buildLeagueTransitionPreview(input: {
   seasonName: string;
   state: EditableLeagueState;
   currentHistorySeason?: string | null;
+  winningRoster?: ReturnType<typeof resolveWinningRoster>;
   contractDrafts?: PostAuctionContractDraft[];
 }): LeagueTransitionPreview {
   const transition = nextLeagueTransition(input.currentMoment);
@@ -111,6 +113,10 @@ export function buildLeagueTransitionPreview(input: {
   }
 
   if (transition === "season_end") {
+    if (input.winningRoster?.error) preview.errors.push(input.winningRoster.error);
+    if (input.winningRoster?.content) {
+      preview.automaticActions.push(`Sarà archiviato il roster vincitore: ${input.winningRoster.content.teamName}.`);
+    }
     try {
       const advance = calculateLeagueAdvance({
         seasonName: input.seasonName,

@@ -9,6 +9,7 @@ import type {
   HistoryCompetitionMap,
   HistoryEntryContent,
 } from "@/lib/history-competitions";
+import { displayedHistoryBracketWinner } from "./history-competitions";
 import { calculateCapSpace, followingSeasonName } from "./season-time";
 import type { LeagueMoment } from "./league-moments";
 import { getRosterSlotLimits } from "./roster-slot-limits";
@@ -129,7 +130,13 @@ function renderHistoryEntry(content: HistoryEntryContent) {
 }
 
 function renderHistoryBracket(content: HistoryBracketContent) {
-  return `<div class="bracket">${content.stages.map((stage) => `<div class="stage"><h3>${e(stage.name)}</h3><div class="matches">${stage.matches.map((match) => `<div class="match">${match.teams.map((team) => `<div><span>${e(team.teamName || "Da definire")}${team.teamName && team.homeAdvantage ? "<sup>(C)</sup>" : ""}</span>${team.score ? `<b>${e(team.score)}</b>` : ""}</div>`).join("")}</div>`).join("")}</div></div>`).join("")}</div>`;
+  return `<div class="bracket">${content.stages.map((stage) => `<div class="stage"><h3>${e(stage.name)}</h3><div class="matches">${stage.matches.map((match) => {
+    const winnerIndex = displayedHistoryBracketWinner(match);
+    return `<div class="match">${match.teams.map((team, index) => {
+      const name = e(team.teamName || "Da definire");
+      return `<div><span>${team.teamName && index === winnerIndex ? `<strong>${name}</strong>` : name}${team.teamName && team.homeAdvantage ? "<sup>(C)</sup>" : ""}</span>${team.score ? `<b>${e(team.score)}</b>` : ""}</div>`;
+    }).join("")}</div>`;
+  }).join("")}</div></div>`).join("")}</div>`;
 }
 
 function table(headers: string[], rows: Array<Array<string | number>>) {

@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   defaultCompetitionMap,
   cupGroupValidationErrors,
+  emptyBracketMatch,
   normalizeCompetitionContent,
   sortedCupTeams,
+  updateBracketTeam,
+  withBracketWinner,
   type CompetitionTeam,
   type CupGroupContent,
 } from "./competitions";
+import { normalizeHistoryEntryContent } from "./history-competitions";
 
 const teams: CompetitionTeam[] = [
   { code: "AAA", name: "Alfa" },
@@ -76,6 +80,38 @@ describe("gestione classifiche", () => {
     );
 
     expect(content?.kind === "bracket" ? content.stages[0]?.matches[0]?.teams[0]?.teamCode : null).toBe("X");
+  });
+});
+
+describe("vincitori dei tabelloni", () => {
+  const first = updateBracketTeam(emptyBracketMatch(), 0, { teamCode: "AAA", score: "10", homeAdvantage: true });
+  const match = updateBracketTeam(first, 1, { teamCode: "BBB", score: "10" });
+
+  it("permette un solo vincitore, oppure nessuno, senza alterare punti o casa", () => {
+    const withFirst = withBracketWinner(match, 0);
+    expect(withFirst.winnerIndex).toBe(0);
+    const withSecond = withBracketWinner(withFirst, 1);
+    expect(withSecond).toEqual({ ...match, winnerIndex: 1 });
+    expect(withBracketWinner(withSecond, undefined)).toEqual(match);
+  });
+
+  it("mantiene Win quando cambiano i punti, ma lo azzera se cambia una delle due squadre", () => {
+    const decided = withBracketWinner(match, 0);
+    expect(updateBracketTeam(decided, 1, { score: "20" }).winnerIndex).toBe(0);
+    expect(updateBracketTeam(decided, 1, { teamCode: "CCC" }).winnerIndex).toBeUndefined();
+  });
+
+  it("conserva Win valido nel JSON, non ne deduce uno per i tabelloni precedenti e scarta segnaposto o dati non validi", () => {
+    const withPlaceholder = updateBracketTeam(match, 0, { teamCode: "X" });
+    const stages = [{ name: "Finale", matches: [match, { ...match, winnerIndex: 0 }, { ...match, winnerIndex: 2 }, { ...withPlaceholder, winnerIndex: 0 }] }];
+    const content = normalizeCompetitionContent("Playoff", { kind: "bracket", stages }, teams.map((team) => team.code));
+    expect(content?.kind === "bracket" && content.stages[0].matches.map((item) => item.winnerIndex)).toEqual([undefined, 0, undefined, undefined]);
+  });
+
+  it("mantiene il vincitore registrato anche nella lettura dello storico", () => {
+    const archived = { teams: [{ teamName: "Alfa", score: "10", homeAdvantage: true }, { teamName: "Beta", score: "10", homeAdvantage: false }] };
+    const input = { kind: "bracket", stages: [{ name: "Finale", matches: [archived, { ...archived, winnerIndex: 1 }] }] };
+    expect(normalizeHistoryEntryContent("Playoff", input)).toEqual(input);
   });
 });
 

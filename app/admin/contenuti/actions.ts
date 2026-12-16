@@ -5,6 +5,8 @@ import {
   competitionNames,
   cupGroupValidationErrors,
   normalizeCompetitionContent,
+  playoffFinalMatch,
+  playoffFinalMatchCountError,
   type CompetitionName,
 } from "@/lib/competitions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -40,6 +42,9 @@ export async function saveCompetitionContent(
     (teamResponse.data ?? []).map((team) => team.code),
   );
   if (!content) return { error: "I dati inseriti non sono validi." };
+  if (competitionName === "Playoff" && !playoffFinalMatch(content)) {
+    return { error: playoffFinalMatchCountError };
+  }
   if (content.kind === "cup_group") {
     const errors = cupGroupValidationErrors(content, (teamResponse.data ?? []).map((team) => team.code));
     if (errors.length) return { error: errors.join(" ") };

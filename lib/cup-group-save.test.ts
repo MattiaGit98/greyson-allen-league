@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveCompetitionContent } from "../app/admin/contenuti/actions";
-import type { CupGroupContent } from "./competitions";
+import { emptyBracketMatch, type CupGroupContent } from "./competitions";
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), rpc: vi.fn(), teams: vi.fn(), revalidate: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: mocks.client }));
@@ -27,6 +27,30 @@ function setup(loggedIn = true) {
   return from;
 }
 beforeEach(() => { vi.clearAllMocks(); setup(); });
+
+describe("salvataggio del tabellone Playoff", () => {
+  function bracket(finalMatches: number) {
+    return { kind: "bracket", stages: [
+      { name: "Semifinali", matches: [emptyBracketMatch(), emptyBracketMatch()] },
+      { name: "Finale", matches: Array.from({ length: finalMatches }, emptyBracketMatch) },
+    ] };
+  }
+
+  it("salva una sola finale anche quando è completamente da definire", async () => {
+    const content = bracket(1);
+    expect(await saveCompetitionContent({}, form(content, "Playoff"))).toEqual({ message: "Modifiche salvate." });
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("replace_active_competition_content", { target_name: "Playoff", payload: content });
+  });
+
+  it.each([0, 2])("blocca il salvataggio con %i partite nell’ultimo turno", async (matches) => {
+    expect(await saveCompetitionContent({}, form(bracket(matches), "Playoff"))).toEqual({ error: expect.stringContaining("una sola partita") });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("non impone il limite nei tabelloni delle altre competizioni", async () => {
+    expect(await saveCompetitionContent({}, form(bracket(2), "Tabellone coppa"))).toEqual({ message: "Modifiche salvate." });
+  });
+});
 
 describe("salvataggio del girone coppa", () => {
   it("salva una giornata completa bilanciata, lasciando vuote le successive e mantenendo 0/1", async () => {

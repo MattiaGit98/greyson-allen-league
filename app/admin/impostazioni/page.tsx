@@ -1,4 +1,5 @@
 import { loadCurrentHistoryImports } from "@/lib/history-competition-store";
+import { resolveWinningRoster } from "@/lib/winning-roster";
 import {
   leagueMomentFromSeason,
   leagueMomentLabels,
@@ -38,6 +39,7 @@ export default async function LeagueSettingsPage({ searchParams }: { searchParam
     seasonName: season.name,
     state,
     currentHistorySeason: currentHistory.season,
+    winningRoster: transition === "season_end" ? resolveWinningRoster(currentHistory.playoff, state.teams, state.rosterEntries) : undefined,
     contractDrafts,
   });
   return (

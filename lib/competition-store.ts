@@ -29,7 +29,12 @@ export async function loadCompetitionState() {
     );
     if (normalized) competitions[row.competition_name] = normalized;
   }
-  return { teams, competitions, season: activeSeason.season };
+  return {
+    teams,
+    competitions,
+    season: activeSeason.season,
+    playoffSnapshot: (response.data ?? []).find((row) => row.competition_name === "Playoff")?.content ?? null,
+  };
 }
 
 export async function loadCompetitionTeams(): Promise<CompetitionTeam[]> {
