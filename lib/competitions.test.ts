@@ -3,6 +3,8 @@ import {
   defaultCompetitionMap,
   cupGroupValidationErrors,
   emptyBracketMatch,
+  initialCompetitionName,
+  visibleHomepageCompetition,
   normalizeCompetitionContent,
   sortedCupTeams,
   updateBracketTeam,
@@ -19,6 +21,17 @@ const teams: CompetitionTeam[] = [
 ];
 
 describe("gestione classifiche", () => {
+  it("apre di default la competizione in homepage quando è visibile", () => {
+    expect(visibleHomepageCompetition("contract_delivery", "Playoff")).toBe("Playoff");
+    expect(initialCompetitionName(undefined, "contract_delivery", "Playoff")).toBe("Playoff");
+    expect(initialCompetitionName(undefined, "auction_completed", "Playoff")).toBe("Girone coppa");
+    expect(initialCompetitionName(undefined, "contract_delivery", null)).toBe("Girone coppa");
+  });
+
+  it("dà precedenza solo a una competizione valida indicata nel link", () => {
+    expect(initialCompetitionName("Regular season", "contract_delivery", "Playoff")).toBe("Regular season");
+    expect(initialCompetitionName("Non esiste", "contract_delivery", "Playoff")).toBe("Playoff");
+  });
   it("dimensiona le classifiche usando il numero corrente di squadre", () => {
     const competitions = defaultCompetitionMap(teams.length);
     expect(competitions["Regular season"]).toEqual({ kind: "ranking", positions: [null, null, null] });

@@ -20,7 +20,9 @@ export function buildAutomaticHistoryArchive(
     if (!content) throw new Error(`Contenuto attuale mancante: ${category}.`);
     const entry: HistoryCompetitionEntry = {
       season: current.season,
-      content: structuredClone(content),
+      content: structuredClone(category === "Conference League" && content.kind === "bracket"
+        ? { ...content, preserveStageNames: true as const }
+        : content),
     };
     const existingIndex = history[category].findIndex((item) => item.season === current.season);
     const entries = existingIndex >= 0

@@ -5,6 +5,7 @@ import { BracketView } from "@/components/bracket-view";
 import { Selector } from "@/components/competition-explorer";
 import {
   aggregateHistoryNames,
+  displayedHistoryBracketStageName,
   displayedHistoryBracketWinner,
   historyCompetitionNames,
   isHistoryCompetitionName,
@@ -94,9 +95,10 @@ function StructuredHistoryContent({
   entry: HistoryCompetitionEntry;
 }) {
   if (entry.content.kind === "bracket") {
+    const bracket = entry.content;
     return (
-      <BracketView stages={entry.content.stages.map((stage) => ({
-        name: stage.name,
+      <BracketView stages={bracket.stages.map((stage, index) => ({
+        name: displayedHistoryBracketStageName(category, bracket, index),
         matches: stage.matches.map((match) => ({
           winnerIndex: displayedHistoryBracketWinner(match),
           teams: match.teams.map((team) => ({

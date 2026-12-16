@@ -31,5 +31,6 @@ export async function saveHomepageFeatureSelection(kind: "honours" | "competitio
   if (response.error) return { error: response.error.message };
 
   ["/", "/admin/storico", "/admin/contenuti"].forEach((path) => revalidatePath(path));
+  if (kind === "competition") revalidatePath("/competizioni");
   return { error: null };
 }

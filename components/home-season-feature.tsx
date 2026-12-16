@@ -38,7 +38,7 @@ export function HomeDraftFeature({ year, rows, firstRoundLastPosition }: { year:
 export function HomeCompetitionFeature({ name, content, teams }: { name: CompetitionName; content: CompetitionContent; teams: CompetitionTeam[] }) {
   return (
     <section className="home-season-feature home-competition-feature">
-      <header><div><span>Competizione</span><h2>{name}</h2></div><Link href="/competizioni">Vedi tutto →</Link></header>
+      <header><div><span>Competizione</span><h2>{name}</h2></div><Link href={{ pathname: "/competizioni", query: { category: name } }}>Vedi tutto →</Link></header>
       <CompetitionContentView content={content} teams={teams} />
     </section>
   );

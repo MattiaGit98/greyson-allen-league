@@ -1,3 +1,5 @@
+import { hasReachedMoment, type LeagueMoment } from "./league-moments";
+
 export const competitionNames = [
   "Girone coppa",
   "Tabellone coppa",
@@ -9,6 +11,17 @@ export const competitionNames = [
 ] as const;
 
 export type CompetitionName = (typeof competitionNames)[number];
+
+export function visibleHomepageCompetition(moment: LeagueMoment, selected?: CompetitionName | null) {
+  return hasReachedMoment(moment, "contract_delivery") ? selected ?? null : null;
+}
+
+export function initialCompetitionName(category: unknown, moment: LeagueMoment, homepageSelection?: CompetitionName | null): CompetitionName {
+  return competitionNames.find((name) => name === category)
+    ?? visibleHomepageCompetition(moment, homepageSelection)
+    ?? competitionNames[0];
+}
+
 export type CompetitionTeam = { code: string; name: string };
 export type RankingContent = { kind: "ranking"; positions: Array<string | null> };
 export type CupTeamResult = { wins: Array<0 | 1 | null>; scores: string[] };

@@ -15,6 +15,7 @@ import { nextPhaseDate, normalizePhaseDates } from "@/lib/phase-calendar";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadHistoryCompetitionState } from "@/lib/history-competition-store";
 import { loadCompetitionState } from "@/lib/competition-store";
+import { visibleHomepageCompetition } from "@/lib/competitions";
 import { nextDraftYear } from "@/lib/draft-positions";
 import { synchronizeUnassignedDraftOwners } from "@/lib/draft-history";
 
@@ -60,9 +61,7 @@ export default async function HomePage() {
   const firstRoundLastPosition = Math.max(0, ...(state.draftOrders ?? [])
     .filter((assignment) => assignment.year === draftYear && assignment.round === "1° giro")
     .map((assignment) => assignment.position));
-  const selectedCompetition = hasReachedMoment(moment, "contract_delivery") && state.homepageCompetition
-    ? { name: state.homepageCompetition, content: competitionState.competitions[state.homepageCompetition] }
-    : null;
+  const selectedCompetition = visibleHomepageCompetition(moment, state.homepageCompetition);
   const teamNames = new Map(competitionState.teams.map((team) => [team.code, team.name]));
 
   return (
@@ -129,7 +128,7 @@ export default async function HomePage() {
       <div className="home-seasonal-content">
         {selectedHonours?.content.kind === "honours" && <HomeHonoursFeature title={selectedHonours.season} rows={selectedHonours.content.rows} />}
         {visibleDraft?.content.kind === "draft" && <HomeDraftFeature year={draftYear} firstRoundLastPosition={firstRoundLastPosition} rows={visibleDraft.content.rows.map((row) => ({ ...row, team: teamNames.get(row.team) ?? row.team }))} />}
-        {selectedCompetition && <HomeCompetitionFeature name={selectedCompetition.name} content={selectedCompetition.content} teams={competitionState.teams} />}
+        {selectedCompetition && <HomeCompetitionFeature name={selectedCompetition} content={competitionState.competitions[selectedCompetition]} teams={competitionState.teams} />}
       </div>
       <HomeDataExport />
     </section>

@@ -3,9 +3,11 @@ import { buildAutomaticHistoryArchive } from "./history-archive";
 import {
   automaticallyArchivedHistoryNames,
   defaultHistoryEntryContent,
+  displayedHistoryBracketStageName,
   displayedHistoryBracketWinner,
   emptyHistoryCompetitionMap,
   normalizeHistoryEntryContent,
+  type HistoryBracketContent,
   type HistoryBracketMatch,
   type HistoryEntryContent,
 } from "./history-competitions";
@@ -75,4 +77,23 @@ describe("vincitori nei tabelloni storici", () => {
     expect(normalized).toEqual(raw);
     expect(normalized?.kind === "bracket" && normalized.stages[0].matches.map(displayedHistoryBracketWinner)).toEqual([1, undefined]);
   });
+});
+
+it("corregge solo il vecchio nome della prima colonna della Conference League", () => {
+  const bracket: HistoryBracketContent = { kind: "bracket", stages: [
+    { name: "Quarti di finale", matches: [] },
+    { name: "Quarti di finale", matches: [] },
+  ] };
+  expect(displayedHistoryBracketStageName("Conference League", bracket, 0)).toBe("Qualificazioni");
+  expect(displayedHistoryBracketStageName("Conference League", bracket, 1)).toBe("Quarti di finale");
+  expect(displayedHistoryBracketStageName("Coppa", bracket, 0)).toBe("Quarti di finale");
+  expect(displayedHistoryBracketStageName("Conference League", { ...bracket, stages: [{ name: "Preliminari", matches: [] }] }, 0)).toBe("Preliminari");
+});
+
+it("conserva il nome scelto nelle nuove archiviazioni anche se è Quarti di finale", () => {
+  const contents = Object.fromEntries(automaticallyArchivedHistoryNames.map((category) => [category, contentFor(category)]));
+  contents["Conference League"] = { kind: "bracket", stages: [{ name: "Quarti di finale", matches: [] }] };
+  const archived = buildAutomaticHistoryArchive(emptyHistoryCompetitionMap(), { season: "2026/27", contents });
+  const content = normalizeHistoryEntryContent("Conference League", archived["Conference League"][0].content);
+  expect(content?.kind === "bracket" && displayedHistoryBracketStageName("Conference League", content, 0)).toBe("Quarti di finale");
 });

@@ -17,13 +17,15 @@ import {
 } from "@/lib/competitions";
 
 export function CompetitionExplorer({
+  initialName,
   competitions,
   teams,
 }: {
+  initialName: CompetitionName;
   competitions: CompetitionContentMap;
   teams: CompetitionTeam[];
 }) {
-  const [selectedName, setSelectedName] = useState<CompetitionName>(competitionNames[0]);
+  const [selectedName, setSelectedName] = useState(initialName);
   const content = competitions[selectedName];
 
   return (

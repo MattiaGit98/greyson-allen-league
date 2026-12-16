@@ -33,7 +33,7 @@ export type HistoryBracketSlot = { teamName: string; score: string; homeAdvantag
 // Assente nei tabelloni storici precedenti a Win; null se archiviato senza vincitore.
 export type HistoryBracketMatch = { teams: [HistoryBracketSlot, HistoryBracketSlot]; winnerIndex?: 0 | 1 | null };
 export type HistoryBracketStage = { name: string; matches: HistoryBracketMatch[] };
-export type HistoryBracketContent = { kind: "bracket"; stages: HistoryBracketStage[] };
+export type HistoryBracketContent = { kind: "bracket"; stages: HistoryBracketStage[]; preserveStageNames?: true };
 export type HistoryDraftRow = { pick: string; team: string; player: string };
 export type HistoryDraftContent = { kind: "draft"; rows: HistoryDraftRow[] };
 export type HistoryWinningRosterContent = { kind: "winning_roster"; teamName: string; players: string[] };
@@ -77,6 +77,12 @@ export function emptyHistoryBracketSlot(): HistoryBracketSlot {
 
 export function emptyHistoryBracketMatch(): HistoryBracketMatch {
   return { teams: [emptyHistoryBracketSlot(), emptyHistoryBracketSlot()] };
+}
+
+export function displayedHistoryBracketStageName(category: HistoryCompetitionName, bracket: HistoryBracketContent, index: number) {
+  const storedName = bracket.stages[index].name;
+  return category === "Conference League" && index === 0 && !bracket.preserveStageNames
+    && storedName.toLocaleLowerCase("it") === "quarti di finale" ? "Qualificazioni" : storedName;
 }
 
 export function displayedHistoryBracketWinner(match: HistoryBracketMatch): 0 | 1 | undefined {
@@ -168,6 +174,7 @@ export function normalizeHistoryEntryContent(name: HistoryCompetitionName, input
     if (value.kind !== "bracket" || !Array.isArray(value.stages)) return null;
     return {
       kind: "bracket",
+      ...(value.preserveStageNames === true ? { preserveStageNames: true as const } : {}),
       stages: value.stages.slice(0, 12).map((rawStage) => {
         const stage = asRecord(rawStage);
         const matches = Array.isArray(stage?.matches) ? stage.matches.slice(0, 20) : [];
