@@ -6,7 +6,11 @@ import { historyConfirmationForTransition } from "@/lib/phase-history-confirmati
 import { downloadImportableBackup } from "@/lib/download-importable-backup";
 import { advanceLeaguePhaseStep } from "./actions";
 
-export function PhaseAdvanceButton({ currentLabel, nextLabel, preview, missingPhaseDate = false, phaseDateNotReached = false }: { currentLabel: string; nextLabel: string; preview: LeagueTransitionPreview; missingPhaseDate?: boolean; phaseDateNotReached?: boolean }) {
+export function PhaseAdvanceButton({ revision, seasonName, currentMoment, currentLabel, nextLabel, preview, missingPhaseDate = false, phaseDateNotReached = false }: {
+  revision: string; seasonName: string; currentMoment: string;
+  currentLabel: string; nextLabel: string; preview: LeagueTransitionPreview;
+  missingPhaseDate?: boolean; phaseDateNotReached?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [advancing, setAdvancing] = useState(false);
@@ -19,8 +23,13 @@ export function PhaseAdvanceButton({ currentLabel, nextLabel, preview, missingPh
     setError("");
     setAdvancing(true);
     try {
-      await downloadImportableBackup();
+      const backupRevision = await downloadImportableBackup(revision);
       const formData = new FormData();
+      formData.set("season", seasonName);
+      formData.set("from", currentMoment);
+      formData.set("to", preview.transition);
+      formData.set("preview_revision", revision);
+      formData.set("backup_revision", backupRevision);
       if (historyConfirmation) formData.set(historyConfirmation.field, "true");
       startTransition(() => advanceLeaguePhaseStep(formData));
     } catch (cause) {

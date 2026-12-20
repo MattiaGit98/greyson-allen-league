@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { leagueMomentFromSeason, operationWindows } from "@/lib/league-moments";
-import { auctionAssignmentReversalDuringAuction, buildMovementReversal, draftChoiceBelongsToSeason, movementReversalCapErrors, movementReversalSlotErrors, movementUndoMetadataFromState, movementUndoWindowError } from "@/lib/league-movements";
+import { buildMovementReversal, draftChoiceBelongsToSeason, movementReversalCapErrors, movementReversalSlotErrors, movementUndoMetadataFromState, movementUndoWindowError } from "@/lib/league-movements";
 import { loadEditableLeagueState, normalizeState } from "@/lib/league-state";
 import { movementOperationLabel } from "@/lib/movement-display";
 import { splitMovementSummary, withMovementRecap } from "@/lib/movement-recap";
@@ -11,6 +11,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { roleMinimumAffectedTeamCodes, roleMinimumRecoverySlotErrorForEntries, roleMinimumsWorsen } from "@/lib/role-minimums";
 import { movementReversalPreview } from "@/lib/movement-reversal-preview";
 import { shouldCountTeamOptions } from "@/lib/season-time";
+import { normalizePhaseDates, playoffTeamOptionWindowOpen, todayInRome } from "@/lib/phase-calendar";
 
 const defaultPath = "/admin/movimenti";
 
@@ -26,7 +27,7 @@ export async function prepareMovementReversal(movementId: string) {
         .select("id,operation_type,before_state,after_state,season_name,undo_before_moment,reverted_at")
         .eq("id", movementId).maybeSingle(),
       supabase.from("seasons")
-        .select("name,status,team_options_resolved,trade_deadline_passed,timeline_moment")
+        .select("name,status,team_options_resolved,trade_deadline_passed,timeline_moment,phase_dates")
         .eq("is_active", true).maybeSingle(),
     ]);
     if (movementResponse.error || !movementResponse.data || movementResponse.data.reverted_at) {
@@ -59,30 +60,28 @@ export async function prepareMovementReversal(movementId: string) {
       undoBeforeMoment: movement.undo_before_moment ?? snapshotMetadata.undoBeforeMoment,
       currentSeasonName: season.name,
       currentMoment,
+      playoffWindowOpen: playoffTeamOptionWindowOpen(currentMoment, normalizePhaseDates(season.phase_dates), todayInRome()),
       isLatestDraftChoice: movement.id === latestDraftChoiceId,
     });
     if (windowError) return { ok: false, reason: windowError } as const;
 
     const current = await loadEditableLeagueState();
     const restored = buildMovementReversal(current, normalizeState(movement.before_state), normalizeState(movement.after_state));
-    const isAuctionUndo = auctionAssignmentReversalDuringAuction(movement.operation_type, currentMoment);
-    if (!isAuctionUndo) {
-      const slotErrors = movementReversalSlotErrors(current, restored);
-      if (slotErrors.length) return { ok: false, reason: `${slotErrors.join(" ")} L'annullamento ricreerebbe un conflitto di slot.` } as const;
-      const capErrors = movementReversalCapErrors(current, restored, {
-        seasonName: season.name,
-        phase: season.status,
-        teamOptionsResolved: season.team_options_resolved,
-        currentMoment,
+    const slotErrors = movementReversalSlotErrors(current, restored);
+    if (slotErrors.length) return { ok: false, reason: `${slotErrors.join(" ")} L'annullamento ricreerebbe un conflitto di slot.` } as const;
+    const capErrors = movementReversalCapErrors(current, restored, {
+      seasonName: season.name,
+      phase: season.status,
+      teamOptionsResolved: season.team_options_resolved,
+      currentMoment,
+    });
+    if (capErrors.length) return { ok: false, reason: `${capErrors.join(" ")} L'annullamento non rispetterebbe il salary cap.` } as const;
+    const roleSlotErrors = roleMinimumAffectedTeamCodes(current.rosterEntries, restored.rosterEntries)
+      .flatMap((teamCode) => {
+        const error = roleMinimumRecoverySlotErrorForEntries(restored.rosterEntries.filter((entry) => entry.teamCode === teamCode), season.status, currentMoment, current);
+        return error ? [`${teamCode}: ${error}`] : [];
       });
-      if (capErrors.length) return { ok: false, reason: `${capErrors.join(" ")} L'annullamento non rispetterebbe il salary cap.` } as const;
-      const roleSlotErrors = roleMinimumAffectedTeamCodes(current.rosterEntries, restored.rosterEntries)
-        .flatMap((teamCode) => {
-          const error = roleMinimumRecoverySlotErrorForEntries(restored.rosterEntries.filter((entry) => entry.teamCode === teamCode), season.status, currentMoment, current);
-          return error ? [`${teamCode}: ${error}`] : [];
-        });
-      if (roleSlotErrors.length) return { ok: false, reason: `${roleSlotErrors.join(" ")} L'annullamento non lascerebbe slot sufficienti per ripristinare i ruoli.` } as const;
-    }
+    if (roleSlotErrors.length) return { ok: false, reason: `${roleSlotErrors.join(" ")} L'annullamento non lascerebbe slot sufficienti per ripristinare i ruoli.` } as const;
     return {
       ok: true,
       preview: movementReversalPreview({
@@ -92,8 +91,7 @@ export async function prepareMovementReversal(movementId: string) {
         countTeamOptions: shouldCountTeamOptions(season.status, season.team_options_resolved),
         currentMoment,
       }),
-      roleMinimumConfirmationRequired: !isAuctionUndo
-        && roleMinimumsWorsen(current.rosterEntries, restored.rosterEntries, season.status, currentMoment),
+      roleMinimumConfirmationRequired: roleMinimumsWorsen(current.rosterEntries, restored.rosterEntries, season.status, currentMoment),
     } as const;
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : "Verifica dell'annullamento non riuscita." } as const;
@@ -113,7 +111,7 @@ export async function revertMovement(formData: FormData) {
   if (!user) fail(path, "Sessione scaduta.");
   const [response, seasonResponse, draftChoicesResponse] = await Promise.all([
     supabase.from("league_movements").select("id,operation_type,summary,before_state,after_state,after_history,season_name,undo_before_moment,reverted_at").eq("id", movementId).maybeSingle(),
-    supabase.from("seasons").select("name,status,team_options_resolved,trade_deadline_passed,timeline_moment").eq("is_active", true).maybeSingle(),
+    supabase.from("seasons").select("name,status,team_options_resolved,trade_deadline_passed,timeline_moment,phase_dates").eq("is_active", true).maybeSingle(),
     supabase
       .from("league_movements")
       .select("id,season_name,after_history")
@@ -141,6 +139,7 @@ export async function revertMovement(formData: FormData) {
     undoBeforeMoment: response.data.undo_before_moment ?? snapshotMetadata.undoBeforeMoment,
     currentSeasonName: seasonResponse.data.name,
     currentMoment,
+    playoffWindowOpen: playoffTeamOptionWindowOpen(currentMoment, normalizePhaseDates(season.phase_dates), todayInRome()),
     isLatestDraftChoice: response.data.id === latestDraftChoiceId,
   });
   if (windowError) fail(path, windowError);
@@ -151,8 +150,6 @@ export async function revertMovement(formData: FormData) {
   } catch (error) {
     fail(path, error instanceof Error ? error.message : "Il movimento non può essere annullato.");
   }
-  const isAuctionAssignmentUndo = auctionAssignmentReversalDuringAuction(response.data.operation_type, currentMoment);
-  if (!isAuctionAssignmentUndo) {
   const roleMinimumSlotErrors = roleMinimumAffectedTeamCodes(current.rosterEntries, restored.rosterEntries)
     .flatMap((teamCode) => {
       const error = roleMinimumRecoverySlotErrorForEntries(restored.rosterEntries.filter((entry) => entry.teamCode === teamCode), season.status, currentMoment, current);
@@ -174,7 +171,6 @@ export async function revertMovement(formData: FormData) {
   });
   if (capErrors.length) {
     fail(path, `${capErrors.join(" ")} L'annullamento non può essere registrato perché non rispetta il salary cap.`);
-  }
   }
   const { technical, recap } = splitMovementSummary(response.data.summary);
   const reversalPrefix = `${movementOperationLabel(response.data.operation_type)} annullato:`;

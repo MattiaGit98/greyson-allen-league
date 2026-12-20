@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContentEditor } from "../app/admin/contenuti/content-editor";
 import { defaultCompetitionMap, type CupGroupContent } from "./competitions";
 
+vi.mock("@/lib/admin-operation-error", async () => import("./admin-operation-error"));
 vi.mock("@/lib/competitions", async () => import("./competitions"));
 vi.mock("../app/admin/contenuti/actions", () => ({ saveCompetitionContent: vi.fn() }));
 vi.mock("@/components/home-feature-toggle", () => ({ HomepageFeatureToggle: () => null }));

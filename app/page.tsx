@@ -26,17 +26,27 @@ const movementDateFormatter = new Intl.DateTimeFormat("it-IT", {
   year: "numeric",
 });
 
-export default async function HomePage() {
-  const [activeSeason, state, historyState, competitionState, movementResponse] = await Promise.all([
+async function loadHomeSeason() {
+  const [activeSeason, state] = await Promise.all([
     requireActiveSeason(),
     loadEditableLeagueState(),
-    loadHistoryCompetitionState(),
-    loadCompetitionState(),
-    loadRecentMovements(),
   ]);
-  if (movementResponse?.error) throw new Error(`Movimenti recenti non disponibili: ${movementResponse.error.message}`);
-  const movements = movementResponse?.data ?? [];
   const moment = leagueMomentFromSeason(activeSeason.season);
+  const draftYear = Number(activeSeason.season.name.slice(0, 4));
+  const selectedCompetition = visibleHomepageCompetition(moment, state.homepageCompetition);
+  const showHonours = moment === "offseason_start" && Boolean(state.homepageHonoursTable);
+  const showDraft = hasReachedMoment(moment, "team_option_deadline") && !hasReachedMoment(moment, "contract_delivery")
+    && (state.finalizedDraftPositionYears ?? []).includes(draftYear);
+  const [historyState, competitionState] = await Promise.all([
+    showHonours || showDraft ? loadHistoryCompetitionState(showHonours ? "Albo d'oro" : "Draft") : null,
+    selectedCompetition ? loadCompetitionState(selectedCompetition) : null,
+  ]);
+  return { activeSeason, state, moment, draftYear, selectedCompetition, historyState, competitionState };
+}
+
+export default async function HomePage() {
+  const [season, movementResponse] = await Promise.all([loadHomeSeason(), loadRecentMovements()]);
+  const { activeSeason, state, moment, draftYear, selectedCompetition, historyState, competitionState } = season;
   const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" })
     .formatToParts(new Date()).reduce((value, part) => ({ ...value, [part.type]: part.value }), {} as Record<string, string>);
   const today = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
@@ -47,22 +57,17 @@ export default async function HomePage() {
   });
   const macroPhase = publicPhaseLabel(moment, phaseDates.postseason_start, today);
   const nextCalendarEvent = nextPhaseDate(phaseDates, moment, today);
-  const draftYear = Number(activeSeason.season.name.slice(0, 4));
-  const selectedHonours = moment === "offseason_start"
-    ? historyState.competitions["Albo d'oro"].find((entry) => entry.season === state.homepageHonoursTable && entry.content.kind === "honours")
-    : undefined;
-  const selectedDraft = hasReachedMoment(moment, "team_option_deadline") && !hasReachedMoment(moment, "contract_delivery")
-    && (state.finalizedDraftPositionYears ?? []).includes(draftYear)
-    ? historyState.competitions.Draft.find((entry) => entry.season === String(draftYear) && entry.content.kind === "draft")
-    : undefined;
+  if (movementResponse?.error) throw new Error(`Movimenti recenti non disponibili: ${movementResponse.error.message}`);
+  const movements = movementResponse?.data ?? [];
+  const selectedHonours = historyState?.competitions["Albo d'oro"].find((entry) => entry.season === state.homepageHonoursTable && entry.content.kind === "honours");
+  const selectedDraft = historyState?.competitions.Draft.find((entry) => entry.season === String(draftYear) && entry.content.kind === "draft");
   const visibleDraft = selectedDraft && nextDraftYear(state.draftAssets) === draftYear
     ? synchronizeUnassignedDraftOwners([selectedDraft], state.draftAssets, [draftYear]).entries[0]
     : selectedDraft;
   const firstRoundLastPosition = Math.max(0, ...(state.draftOrders ?? [])
     .filter((assignment) => assignment.year === draftYear && assignment.round === "1° giro")
     .map((assignment) => assignment.position));
-  const selectedCompetition = visibleHomepageCompetition(moment, state.homepageCompetition);
-  const teamNames = new Map(competitionState.teams.map((team) => [team.code, team.name]));
+  const teamNames = new Map(state.teams.map((team) => [team.code, team.name]));
 
   return (
     <section className="section home-page">
@@ -128,7 +133,7 @@ export default async function HomePage() {
       <div className="home-seasonal-content">
         {selectedHonours?.content.kind === "honours" && <HomeHonoursFeature title={selectedHonours.season} rows={selectedHonours.content.rows} />}
         {visibleDraft?.content.kind === "draft" && <HomeDraftFeature year={draftYear} firstRoundLastPosition={firstRoundLastPosition} rows={visibleDraft.content.rows.map((row) => ({ ...row, team: teamNames.get(row.team) ?? row.team }))} />}
-        {selectedCompetition && <HomeCompetitionFeature name={selectedCompetition} content={competitionState.competitions[selectedCompetition]} teams={competitionState.teams} />}
+        {selectedCompetition && competitionState && <HomeCompetitionFeature name={selectedCompetition} content={competitionState.competitions[selectedCompetition]} teams={competitionState.teams} />}
       </div>
       <HomeDataExport />
     </section>

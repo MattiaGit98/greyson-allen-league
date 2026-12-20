@@ -469,6 +469,7 @@ async function fetchAllMovements(supabase: Supabase): Promise<ImportableMovement
       .from("league_movements")
       .select("id,operation_type,summary,before_state,after_state,history_category,before_history,after_history,season_name,undo_before_moment,reverts_movement_id,created_at,reverted_at")
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (response.error) throw new Error(`Registro movimenti non disponibile: ${response.error.message}`);
     const pageRows = (response.data ?? []).map((row) => compactMovementSnapshotsForBackup(parseMovement(row)));

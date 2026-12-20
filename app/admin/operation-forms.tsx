@@ -487,17 +487,23 @@ export function SlotMoveForm(props: OperationProps) {
 }
 
 
-export function PostAuctionContractForm(props: OperationProps & { contractDrafts: PostAuctionContractDraft[] }) {
+export function PostAuctionContractForm(props: OperationProps & { contractDrafts: PostAuctionContractDraft[]; versions: Record<string, string> }) {
   const [teamCode, setTeamCode] = useState(props.teams[0]?.code ?? "");
   type ContractKind = PostAuctionContractKind;
   type ContractAssignment = { contract: ContractKind };
-  const [assignments, setAssignments] = useState<Record<string, ContractAssignment>>(() => Object.fromEntries(
-    props.teams.flatMap((team) => team.players.flatMap((player) => {
-      const draft = props.contractDrafts.find((item) => item.teamCode === team.code && item.playerName === player.name);
-      return draft ? [[player.id, { contract: draft.contractKind }]] : [];
-    })),
-  ));
   const team = props.teams.find((item) => item.code === teamCode) ?? props.teams[0];
+  // Non associare mai modifiche locali a una versione più recente arrivata dal server.
+  const [edits, setEdits] = useState<Record<string, { version: string; values: Record<string, ContractAssignment> }>>({});
+  const version = props.versions[teamCode];
+  if (Object.keys(edits).some(code => edits[code].version !== props.versions[code])) {
+    setEdits(Object.fromEntries(Object.entries(edits).filter(([code, edit]) => edit.version === props.versions[code])));
+  }
+  const assignments: Record<string, ContractAssignment> = edits[teamCode]?.values ?? Object.fromEntries(
+    (team?.players ?? []).flatMap(player => {
+      const draft = props.contractDrafts.find(item => item.teamCode === teamCode && item.playerName === player.name);
+      return draft ? [[player.id, { contract: draft.contractKind }]] : [];
+    }),
+  );
   const contractSlotOrder: Record<AdminRosterPlayer["slot"], number> = {
     regular: 0,
     two_way: 1,
@@ -519,7 +525,7 @@ export function PostAuctionContractForm(props: OperationProps & { contractDrafts
   const capSpacesBefore = [team?.space ?? 0, team?.nextSpace ?? 0, team?.followingSpace ?? 0];
   const capSpacesAfter = selectedAssignments.reduce((spaces, { player, assignment }) => {
     const annualCost = contractAnnualCost(player.auctionPrice ?? player.cost, assignment.contract);
-    spaces[0] += player.currentCapCost - annualCost;
+    if (player.slot !== "dpe") spaces[0] += player.currentCapCost - annualCost;
     if (assignment.contract === "biennial" || assignment.contract === "triennial") spaces[1] -= annualCost;
     if (assignment.contract === "triennial") spaces[2] -= annualCost;
     return spaces;
@@ -536,7 +542,7 @@ export function PostAuctionContractForm(props: OperationProps & { contractDrafts
         ? `${player.name}: una Q.O. accettata richiede il contratto annuale.`
         : `${player.name}: un restricted free agent può ricevere soltanto un contratto annuale, biennale o triennale.`);
     }
-    if (player.auctionAcquisition && player.slot !== "regular") errors.push(`${player.name}: deve restare nello slot roster.`);
+    if (player.auctionAcquisition && currentSpecialSlot) errors.push(`${player.name}: deve restare nello slot roster.`);
     if (currentSpecialSlot && assignment.contract !== "team_option") errors.push(`${player.name}: negli slot speciali è selezionabile soltanto la T.O.`);
     if (assignment.contract === "team_option" && !optionEligible) {
       errors.push(`${player.name}: la T.O. richiede un rookie oppure un U23 acquistato a massimo 15.`);
@@ -549,11 +555,11 @@ export function PostAuctionContractForm(props: OperationProps & { contractDrafts
   ));
 
   function setAssignment(player: AdminRosterPlayer, contract?: ContractKind) {
-    setAssignments((current) => {
-      const next = { ...current };
+    setEdits((current) => {
+      const next = { ...assignments };
       if (contract) next[player.id] = { contract };
       else delete next[player.id];
-      return next;
+      return { ...current, [teamCode]: { version, values: next } };
     });
   }
   const serializedAssignments = selectedAssignments.map(({ player, assignment }) => ({ playerName: player.name, ...assignment }));
@@ -568,6 +574,7 @@ export function PostAuctionContractForm(props: OperationProps & { contractDrafts
     <form action={assignPostAuctionContracts} className="contract-assignment-workspace">
       <input type="hidden" name="team_code" value={teamCode} />
       <input type="hidden" name="assignments_json" value={JSON.stringify(serializedAssignments)} />
+      <input type="hidden" name="draft_version" value={version} />
       <div className="contract-assignment-editor">
         <div className="guided-operation-toolbar">
           <label className="admin-team-select contract-assignment-team-select">

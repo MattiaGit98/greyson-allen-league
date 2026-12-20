@@ -1,3 +1,6 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
+import { requireActiveSeason } from "@/lib/active-season";
+import { readPhaseRevision } from "@/lib/phase-revision";
 import { DraftPositionPanel } from "./position-panel";
 import { nextDraftYear } from "@/lib/draft-positions";
 import { loadEditableLeagueState } from "@/lib/league-state";
@@ -8,6 +11,8 @@ export default async function DraftPositionsPage({
   searchParams: Promise<{ error?: string; updated?: string }>;
 }) {
   const query = await searchParams;
+  const { supabase } = await requireActiveSeason();
+  const revision = await readPhaseRevision(supabase);
   const leagueState = await loadEditableLeagueState();
   const draftYear = nextDraftYear(leagueState.draftAssets);
   const teams = leagueState.teams.map((team) => ({ code: team.code, name: team.name }));
@@ -31,8 +36,10 @@ export default async function DraftPositionsPage({
   return (
     <section className="section page-top admin-dashboard">
       {query.updated && <p className="notice success">{query.updated}</p>}
-      {query.error && <p className="notice error">Aggiornamento non riuscito: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Aggiornamento non riuscito")}</p>}
       <DraftPositionPanel
+        key={revision}
+        revision={revision}
         draftYear={draftYear}
         teams={teams}
         initialAssignments={initialAssignments}

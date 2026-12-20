@@ -1,13 +1,10 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { AuctionPanel } from "./auction-panel";
 import { loadEditableLeagueState } from "@/lib/league-state";
 import { calculateCapSpace, followingSeasonName, seasonEndYear, shouldCountTeamOptions } from "@/lib/season-time";
 import { leagueMomentFromSeason, operationWindows } from "@/lib/league-moments";
 import { requireActiveSeason } from "@/lib/active-season";
-import { buildMovementReversal } from "@/lib/league-movements";
-import { normalizeState } from "@/lib/league-state";
-import { countActiveRosterSlots } from "@/lib/roster-slot-limits";
-import { entriesForDpeAdjustedCap } from "@/lib/dpe-rules";
-import { conciseMovementDetail } from "@/lib/movement-display";
+import { loadAuctionAssignmentUndos } from "@/lib/auction-assignment-undos";
 import { legalAuctionContextualDestinations } from "@/lib/auction-management";
 import { freeReleaseReasonAvailability } from "@/lib/free-release";
 import { buildRoleMinimumAlerts, formatRoleMinimumMissing } from "@/lib/admin-alerts";
@@ -37,20 +34,9 @@ export default async function AuctionAdminPage({
     activeSeason.season.team_options_resolved,
   );
   const capSeasons = [seasonName, followingSeasonName(seasonName), followingSeasonName(seasonName, 2)];
-  const auctionMovements = await activeSeason.supabase
-    .from("league_movements")
-    .select("id,operation_type,summary,before_state,after_state,reverted_at")
-    .eq("operation_type", "acquisto_asta")
-    .order("created_at", { ascending: false })
-    .limit(300);
-  if (auctionMovements.error) throw new Error(`Registro movimenti non disponibile: ${auctionMovements.error.message}`);
-  const assignmentUndos = auctionAssignmentUndos({
-    movements: auctionMovements.data ?? [],
-    current: leagueState,
-    seasonName,
-    teamOptionsResolved: activeSeason.season.team_options_resolved,
-    seasonNames: capSeasons,
-  });
+  const assignmentUndos = auctionOpen
+    ? await loadAuctionAssignmentUndos(activeSeason.supabase, seasonName, leagueState.rosterEntries)
+    : {};
 
   const teams = leagueState.teams.map((team) => {
     const entries = leagueState.rosterEntries.filter((entry) => entry.teamCode === team.code);
@@ -173,7 +159,7 @@ export default async function AuctionAdminPage({
       </div>
       {query.updated && <p className="notice success">{query.updated}</p>}
       {query.reverted && <p className="notice success">Assegnazione d’asta annullata e situazione precedente ripristinata.</p>}
-      {query.error && <p className="notice error">Operazione non riuscita: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Operazione non riuscita")}</p>}
       {auctionOpen && incompleteRosters.length > 0 && (
         <section className="notice error auction-roster-completion" role="alert">
           <strong>{incompleteRosters.length} {incompleteRosters.length === 1 ? "squadra non completa" : "squadre non complete"}</strong>
@@ -195,115 +181,4 @@ export default async function AuctionAdminPage({
       <AuctionPanel rows={rows} teams={teams} phase={auctionOpen ? "auction" : "closed"} seasonName={seasonName} pendingDraftPicks={pendingDraftPicks} assignmentUndos={assignmentUndos} initialOnlyAuctionable={query.onlyAstabili === "1"} />
     </section>
   );
-}
-
-type AuctionMovement = {
-  id: string;
-  operation_type: string;
-  summary: string;
-  before_state: unknown;
-  after_state: unknown;
-  reverted_at: string | null;
-};
-
-type AssignmentUndo = {
-  movementId: string;
-  summary: string;
-  preview: { code: string; name: string; slotsBefore: SlotCounts; slotsAfter: SlotCounts; rolesBefore: RoleCounts; rolesAfter: RoleCounts; capSpaces: { seasonName: string; before: number; after: number }[] }[];
-  roleMinimumConfirmationRequired: boolean;
-  disabled: boolean;
-};
-
-type SlotCounts = { regular: number; two_way: number; g_league: number; dpe: number };
-type RoleCounts = { G: number; A: number; C: number };
-
-function auctionAssignmentUndos({
-  movements,
-  current,
-  seasonName,
-  teamOptionsResolved,
-  seasonNames,
-}: {
-  movements: AuctionMovement[];
-  current: Awaited<ReturnType<typeof loadEditableLeagueState>>;
-  seasonName: string;
-  teamOptionsResolved: boolean;
-  seasonNames: string[];
-}) {
-  const result: Record<string, AssignmentUndo> = {};
-  for (const movement of movements) {
-    if (movement.reverted_at) continue;
-    const before = normalizeState(movement.before_state);
-    const after = normalizeState(movement.after_state);
-    const acquired = after.rosterEntries.find((entry) => (
-      entry.state === "active"
-      && entry.auctionPrice !== undefined
-      && entry.contractStartSeason === seasonName
-      && !before.rosterEntries.some((previous) => previous.state === "active" && previous.teamCode === entry.teamCode && previous.name === entry.name)
-    ));
-    if (!acquired || result[acquired.name]) continue;
-    let restored: typeof current | null = null;
-    let disabled = false;
-    try {
-      restored = buildMovementReversal(current, before, after);
-    } catch {
-      disabled = true;
-    }
-    result[acquired.name] = {
-      movementId: movement.id,
-      summary: conciseMovementDetail(movement.operation_type, movement.summary),
-      preview: restored ? movementPreview(current, restored, seasonName, seasonNames, teamOptionsResolved) : [],
-      roleMinimumConfirmationRequired: false,
-      disabled,
-    };
-  }
-  return result;
-}
-
-function movementPreview(
-  current: Awaited<ReturnType<typeof loadEditableLeagueState>>,
-  restored: Awaited<ReturnType<typeof loadEditableLeagueState>>,
-  seasonName: string,
-  seasonNames: string[],
-  teamOptionsResolved: boolean,
-) {
-  const countTeamOptions = shouldCountTeamOptions("auction", teamOptionsResolved);
-  return [...new Set([...current.teams, ...restored.teams].map((team) => team.code))].flatMap((teamCode) => {
-    if (auctionTeamSnapshot(current, teamCode) === auctionTeamSnapshot(restored, teamCode)) return [];
-    const team = restored.teams.find((item) => item.code === teamCode) ?? current.teams.find((item) => item.code === teamCode);
-    const entries = restored.rosterEntries.filter((entry) => entry.teamCode === teamCode);
-    const currentEntries = current.rosterEntries.filter((entry) => entry.teamCode === teamCode);
-    return [{
-      code: teamCode,
-      twoWaySlotLimit: current.twoWaySlotLimit,
-      name: team?.name ?? teamCode,
-      slotsBefore: countActiveRosterSlots(current.rosterEntries, teamCode),
-      slotsAfter: countActiveRosterSlots(restored.rosterEntries, teamCode),
-      rolesBefore: countRoles(currentEntries),
-      rolesAfter: countRoles(entries),
-      capSpaces: seasonNames.map((targetSeason, distance) => ({
-        seasonName: targetSeason,
-        before: calculateCapSpace({ entries: entriesForDpeAdjustedCap(currentEntries, distance), seasonName: targetSeason, optionSeasonName: seasonName, countTeamOptions }),
-        after: calculateCapSpace({ entries: entriesForDpeAdjustedCap(entries, distance), seasonName: targetSeason, optionSeasonName: seasonName, countTeamOptions }),
-      })),
-    }];
-  });
-}
-
-function countRoles(entries: Awaited<ReturnType<typeof loadEditableLeagueState>>["rosterEntries"]) {
-  return entries
-    .filter((entry) => entry.state === "active" && entry.slot !== "dpe")
-    .reduce((roles, entry) => {
-      if (entry.role) roles[entry.role] += 1;
-      return roles;
-    }, { G: 0, A: 0, C: 0 });
-}
-
-function auctionTeamSnapshot(state: Awaited<ReturnType<typeof loadEditableLeagueState>>, teamCode: string) {
-  const normalized = <T,>(rows: T[]) => rows.map((row) => JSON.stringify(row)).sort();
-  return JSON.stringify({
-    roster: normalized(state.rosterEntries.filter((entry) => entry.teamCode === teamCode)),
-    picks: normalized(state.draftAssets.filter((pick) => pick.teamCode === teamCode)),
-    qualifyingOffers: normalized(state.qualifyingOfferRights.filter((right) => right.teamCode === teamCode)),
-  });
 }

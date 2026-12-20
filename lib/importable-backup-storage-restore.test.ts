@@ -18,6 +18,16 @@ const userId = "31ff4113-1c5d-4c94-b3d8-b834ae1102d0";
 const storagePath = `${userId}/14b307ee-e873-4df0-a5d4-73d44550db1f.json`;
 
 describe("ripristino da backup temporaneo", () => {
+  it("se la connessione cade durante il ripristino segnala l’esito incerto e pulisce il file", async () => {
+    const backup = createImportableBackupDocument(payload(), "2026-10-03T12:00:00.000Z");
+    const storage = memoryStorage(new Blob([JSON.stringify(backup)]));
+    await expect(restoreUploadedImportableBackup(userId, storagePath, {
+      storage,
+      restore: async () => { throw new TypeError("fetch failed"); },
+    })).rejects.toMatchObject({ status: 502, message: expect.stringContaining("non confermato") });
+    expect(storage.remove).toHaveBeenCalledOnce();
+  });
+
   it("ripristina un backup valido e rimuove il file temporaneo", async () => {
     const backup = createImportableBackupDocument(payload(), "2026-10-03T12:00:00.000Z");
     const storage = memoryStorage(new Blob([JSON.stringify(backup)], { type: "application/json" }));
@@ -75,6 +85,16 @@ describe("ripristino da backup temporaneo", () => {
       .rejects.toThrow(/percorso/i);
     expect(storage.download).not.toHaveBeenCalled();
     expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it("mantiene il conflitto 409 e rimuove il file se la lega cambia dopo il download", async () => {
+    const backup = createImportableBackupDocument(payload());
+    const storage = memoryStorage(new Blob([JSON.stringify(backup)]));
+    await expect(restoreUploadedImportableBackup(userId, storagePath, {
+      storage,
+      restore: async () => { throw new UploadedBackupRestoreError("La lega è cambiata", { status: 409 }); },
+    })).rejects.toMatchObject({ status: 409, restoreCompleted: false, cleanupFailed: false });
+    expect(storage.remove).toHaveBeenCalledWith(storagePath);
   });
 
   it("rifiuta un utente non amministratore", () => {

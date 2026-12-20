@@ -6,6 +6,8 @@ import { isPostAuctionContractAssignmentCandidate, type PostAuctionContractKind 
 import { requireCapCompliance } from "@/lib/cap-override";
 import { leagueMomentFromSeason, operationWindows } from "@/lib/league-moments";
 import { loadEditableLeagueState } from "@/lib/league-state";
+import { contractDraftSnapshot } from "@/lib/contract-draft-version";
+import { loadPostAuctionContractDrafts } from "@/lib/post-auction-contract-store";
 import {
   applyPostAuctionContractDrafts,
   type PostAuctionContractDraft,
@@ -46,8 +48,12 @@ export async function assignPostAuctionContracts(formData: FormData) {
   }
   const activeSeasonName = seasonResponse.data.name;
 
-  const state = await loadEditableLeagueState();
+  const [state, drafts] = await Promise.all([loadEditableLeagueState(), loadPostAuctionContractDrafts(activeSeasonName)]);
   if (!state.teams.some((team) => team.code === teamCode)) fail("Squadra non valida.");
+  const expected = contractDraftSnapshot(activeSeasonName, teamCode, state, drafts);
+  if (formData.get("draft_version") !== expected.version) {
+    fail("Il roster o le bozze della squadra sono cambiati. Nessuna bozza salvata. Ricarica la pagina e riprova.");
+  }
   const contractDrafts: PostAuctionContractDraft[] = assignments.map((assignment) => {
     const entry = state.rosterEntries.find((item) => (
       item.teamCode === teamCode
@@ -91,6 +97,8 @@ export async function assignPostAuctionContracts(formData: FormData) {
   const response = await supabase.rpc("replace_post_auction_contract_drafts", {
     requested_season_name: activeSeasonName,
     requested_team_code: teamCode,
+    expected_roster: expected.roster,
+    expected_drafts: expected.rows,
     draft_rows: contractDrafts.map((draft) => ({
       player_name: draft.playerName,
       contract_kind: draft.contractKind,
@@ -125,8 +133,10 @@ function parseAssignments(value: FormDataEntryValue | null): Assignment[] {
 }
 
 function currentContractSlot(slot: string): PostAuctionContractSlot {
+  // La bozza descrive il contratto, non sposta il giocatore dalla DPE.
+  if (slot === "dpe") return "regular";
   if (slot === "regular" || slot === "two_way" || slot === "g_league") return slot;
-  fail("Un giocatore nello slot DPE non può ricevere il contratto da questo pannello.");
+  fail("Slot del contratto non valido.");
 }
 
 function clean(value: FormDataEntryValue | null) {

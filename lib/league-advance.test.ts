@@ -21,6 +21,13 @@ function playerList(entries = rosterEntries) {
 }
 
 describe("avanzamento della lega", () => {
+  it("mantiene le vecchie T.O. future fino alla loro effettiva scadenza", () => {
+    const entries = [{ ...rosterEntries[0], contract: "28 + T.O." }];
+    const first = calculateLeagueAdvance({ seasonName: "2026/27", rosterEntries: entries, qualifyingOfferRights: [], playerList: playerList(entries) });
+    expect(first.rosterEntries[0].contract).toBe("28 + T.O.");
+    expect(calculateLeagueAdvance({ ...first, seasonName: first.nextSeasonName }).rosterEntries[0].contract).toBe("T.O.");
+  });
+
   const result = calculateLeagueAdvance({
     seasonName: "2026/27",
     rosterEntries,

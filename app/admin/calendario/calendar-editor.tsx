@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useState } from "react";
 import { saveCalendar, type CalendarSaveState } from "./actions";
 
@@ -61,7 +62,7 @@ export function CalendarEditor({ initialRows }: { initialRows: CalendarRow[] }) 
         {!rows.length && <p className="calendar-editor-empty">Nessuna riga inserita.</p>}
       </div>
       <button className="calendar-add-row" type="button" onClick={addRow}>+ Aggiungi riga</button>
-      {state.error && <p className="notice error">{state.error}</p>}
+      {state.error && <p className="notice error">{adminOperationError(state.error)}</p>}
       {state.message && <p className="notice success">{state.message}</p>}
       <button className="button primary calendar-save" type="submit" disabled={pending}>
         {pending ? "Salvataggio…" : "Salva calendario"}

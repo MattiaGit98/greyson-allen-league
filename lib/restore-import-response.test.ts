@@ -24,7 +24,17 @@ describe("risposta HTTP del ripristino", () => {
       throw new Error("La risposta avrebbe dovuto essere rifiutata.");
     } catch (cause) {
       expect(cause).toBeInstanceOf(RestoreImportRequestError);
+      expect((cause as Error).message).toContain("Esito del ripristino non confermato");
       expect((cause as Error).message).not.toMatch(/unexpected token|json/i);
     }
+  });
+
+  it("non conferma né esclude una modifica con risposta incompleta", async () => {
+    await expect(readRestoreImportResponse(Response.json({ ok: true }))).rejects.toThrow(/prima di riprovare/);
+  });
+
+  it("distingue il ripristino completato da una pulizia fallita", async () => {
+    const response = Response.json({ ok: false, error: "Pulizia fallita", restoreCompleted: true, cleanupFailed: true }, { status: 500 });
+    await expect(readRestoreImportResponse(response)).rejects.toMatchObject({ restoreCompleted: true, cleanupFailed: true });
   });
 });

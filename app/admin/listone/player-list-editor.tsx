@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerListEntry } from "@/lib/league-types";
 import { nbaTeams } from "@/data/nba-teams";
@@ -129,7 +130,7 @@ export function PlayerListEditor({
       {provisionalList && <p className="notice">Listone provvisorio: non è modificabile fino alla pubblicazione del listone ufficiale.</p>}
       {editSuccess && <p className="notice success">{editSuccess}</p>}
       {saveState.message && <p className="notice success">{saveState.message}</p>}
-      {saveState.error && <p className="notice error">Salvataggio non riuscito: {saveState.error}</p>}
+      {saveState.error && <p className="notice error">{adminOperationError(saveState.error, "Salvataggio non riuscito")}</p>}
 
       <div className={`player-list-edit-table${showRealTeam ? "" : " without-real-team"}${showEligibilityBadges ? "" : " without-eligibility"}`}>
         <div className="player-list-edit-head">
@@ -224,7 +225,7 @@ export function PlayerListEditor({
               <label className="compact-check"><input type="checkbox" checked={editingPlayer.rookie} disabled={eligibilityDisabled} onChange={(event) => setEditingPlayer((current) => current ? { ...current, rookie: event.target.checked, under23: event.target.checked ? false : current.under23 } : current)} /><span>Rookie</span></label>
               <label className="compact-check"><input type="checkbox" checked={editingPlayer.under23} disabled={eligibilityDisabled} onChange={(event) => setEditingPlayer((current) => current ? { ...current, under23: event.target.checked, rookie: event.target.checked ? false : current.rookie } : current)} /><span>U23</span></label>
             </fieldset>
-            {editSubmitted && entrySaveState.error && <p className="validation error">Salvataggio non riuscito: {entrySaveState.error}</p>}
+            {editSubmitted && entrySaveState.error && <p className="validation error">{adminOperationError(entrySaveState.error, "Salvataggio non riuscito")}</p>}
           </div>
           <footer className="auction-modal-actions">
             <button className="button secondary" type="button" disabled={entryPending} onClick={() => { setEditingRowId(null); setEditingPlayer(null); setEditSubmitted(false); }}>Annulla</button>

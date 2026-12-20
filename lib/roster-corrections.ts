@@ -51,7 +51,7 @@ export function rosterCorrectionContractOptions(seasonName: string, leagueMoment
     const year = shortYear(currentEndYear + distance);
     options.push(
       { value: year, label: year },
-      { value: `${year} + T.O.`, label: `${year} + T.O.` },
+      ...(distance === 0 ? [{ value: `${year} + T.O.`, label: `${year} + T.O.` }] : []),
       { value: `${year} + R.E.`, label: `${year} + R.E.` },
       { value: `${year} (Q)`, label: `${year} → Q.O.` },
     );
@@ -111,7 +111,12 @@ export function applyRosterCorrections({
     if (!isSelectableCorrectionContract(contract, seasonName, leagueMoment) && contract !== initialContract) {
       throw new Error(`${entry.name}: seleziona una delle scadenze previste per l'annata attiva.`);
     }
-    const after = correctedContractMetadata({ ...entry, cost: correction.cost, contract }, seasonName);
+    const pendingPriceChange = contract === "PENDING" && correction.cost !== entry.cost;
+    if (pendingPriceChange && correction.cost < 1) throw new Error(`${entry.name}: il prezzo d'asta deve essere almeno 1 credito.`);
+    const after = correctedContractMetadata({
+      ...entry, cost: correction.cost, contract,
+      ...(pendingPriceChange ? { auctionPrice: correction.cost } : {}),
+    }, seasonName);
     if (after.cost === entry.cost && after.contract === entry.contract) continue;
     changes.push({ sourceIndex: correction.sourceIndex, before: entry, after });
   }

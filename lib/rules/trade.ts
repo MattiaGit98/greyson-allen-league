@@ -120,6 +120,8 @@ export function evaluateTrade(input: {
   phase: string;
   tradeDeadlinePassed?: boolean;
   tradesOpen?: boolean;
+  adminCorrection?: boolean;
+  includeDpeInRoleMinimums?: boolean;
   enforceRoleMinimums?: boolean;
   enforceOffseasonCap?: boolean;
   tradableDraftYears?: number[];
@@ -138,10 +140,10 @@ export function evaluateTrade(input: {
   const errors: { code: string; message: string }[] = [];
   const warnings: { code: string; message: string }[] = [];
 
-  if (input.tradesOpen === false && !(input.phase === "regular_season" && input.tradeDeadlinePassed)) {
+  if (!input.adminCorrection && input.tradesOpen === false && !(input.phase === "regular_season" && input.tradeDeadlinePassed)) {
     errors.push({ code: "TRADES_CLOSED", message: "Gli scambi non sono disponibili in questo momento della lega." });
   }
-  if (input.phase === "regular_season" && input.tradeDeadlinePassed) {
+  if (!input.adminCorrection && input.phase === "regular_season" && input.tradeDeadlinePassed) {
     errors.push({
       code: "TRADES_CLOSED_AFTER_DEADLINE",
       message: "Il mercato degli scambi è chiuso dopo la trade deadline.",
@@ -526,12 +528,12 @@ export function evaluateTrade(input: {
       if (move.fromTeamCode === team.code) {
         slots[slotKey(move.sourceSlot)] -= 1;
         if (move.sourceSlot !== "dpe") costAfter -= move.capCost;
-        if (move.sourceSlot !== "dpe" && move.role) roles[move.role] -= 1;
+        if ((input.includeDpeInRoleMinimums || move.sourceSlot !== "dpe") && move.role) roles[move.role] -= 1;
       }
       if (move.toTeamCode === team.code) {
         slots[slotKey(move.destinationSlot)] += 1;
         if (move.destinationSlot !== "dpe") costAfter += move.capCost;
-        if (move.destinationSlot !== "dpe" && move.role) roles[move.role] += 1;
+        if ((input.includeDpeInRoleMinimums || move.destinationSlot !== "dpe") && move.role) roles[move.role] += 1;
       }
     }
 
@@ -539,7 +541,7 @@ export function evaluateTrade(input: {
       slots[slotKey(cut.slot)] -= 1;
       if (cut.stretchYears != null) costAfter += (cut.slot === "dpe" ? 0 : -cut.cost) + Math.ceil((cut.stretchResidualCost ?? cut.cost) / cut.stretchYears);
       else if (cut.slot === "dpe") costAfter += cut.cost;
-      if (cut.slot !== "dpe" && cut.role) roles[cut.role] -= 1;
+      if ((input.includeDpeInRoleMinimums || cut.slot !== "dpe") && cut.role) roles[cut.role] -= 1;
     }
 
     for (const promotion of (input.promotions ?? []).filter((item) => item.teamCode === team.code)) {
@@ -564,7 +566,7 @@ export function evaluateTrade(input: {
     const requiredRoleFreeAgents = missingRoles.G + missingRoles.A + missingRoles.C;
     const projectedCostAfter = costAfter + requiredRoleFreeAgents;
 
-    if ((input.enforceOffseasonCap ?? input.phase === "offseason") && projectedCostAfter > 1000 && projectedCostAfter > team.currentCost) {
+    if ((input.enforceOffseasonCap ?? (input.phase === "offseason" || input.phase === "auction")) && projectedCostAfter > 1000 && projectedCostAfter > team.currentCost) {
       warnings.push({
         code: `TRADE_OFFSEASON_CAP_${team.code}`,
         message: `${team.code}: lo scambio porterebbe lo spazio libero sotto zero.`,

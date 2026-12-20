@@ -8,15 +8,18 @@ import {
   type CompetitionTeam,
 } from "@/lib/competitions";
 
-export async function loadCompetitionState() {
-  const [teams, activeSeason] = await Promise.all([
+export async function loadCompetitionState(only?: CompetitionName) {
+  const active = requireActiveSeason();
+  const [teams, response, activeSeason] = await Promise.all([
     loadCompetitionTeams(),
-    requireActiveSeason(),
+    active.then(({ supabase, season }) => {
+      const query = supabase.from("competition_content")
+        .select("competition_name,content")
+        .eq("season_id", season.id);
+      return only ? query.eq("competition_name", only) : query;
+    }),
+    active,
   ]);
-  const response = await activeSeason.supabase
-    .from("competition_content")
-    .select("competition_name,content")
-    .eq("season_id", activeSeason.season.id);
   if (response.error) throw new Error(`Classifiche e tabelloni non disponibili: ${response.error.message}`);
 
   const competitions = defaultCompetitionMap(teams.length);

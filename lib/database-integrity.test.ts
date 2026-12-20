@@ -36,7 +36,11 @@ describe("integrità delle scritture amministrative", () => {
     expect(migration).toMatch(/update public\.calendar_events[\s\S]*set date_text = ''/);
 
     const action = readFileSync(join(process.cwd(), "app", "admin", "impostazioni", "actions.ts"), "utf8");
-    expect(action).toContain('.rpc("advance_league_transition"');
+    expect(action).toContain('.rpc("advance_verified_phase"');
+    const guard = readFileSync("supabase/migrations/20261220102823_guard_phase_advance_revision.sql", "utf8");
+    expect(guard).toContain("perform public.advance_league_transition(");
+    expect(guard).toContain("perform public.publish_post_auction_contracts(");
+    expect(guard).toContain("perform public.advance_league_and_archive_winning_roster(");
     expect(action).not.toContain('.rpc("restore_league_phase_backup"');
   });
 });

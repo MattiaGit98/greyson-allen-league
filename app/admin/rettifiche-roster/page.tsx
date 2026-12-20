@@ -1,3 +1,4 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { requireActiveSeason } from "@/lib/active-season";
 import { loadEditableLeagueState } from "@/lib/league-state";
 import { shouldCountTeamOptions } from "@/lib/season-time";
@@ -35,7 +36,7 @@ export default async function RosterCorrectionsPage({
   return (
     <section className="section page-top admin-dashboard roster-correction-page">
       {query.updated && <p className="notice success">Rettifiche registrate: {query.updated}.</p>}
-      {query.error && <p className="notice error">Salvataggio non riuscito: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Salvataggio non riuscito")}</p>}
       <RosterCorrectionPanel
         twoWaySlotLimit={state.twoWaySlotLimit}
         teams={state.teams.map((team) => ({ code: team.code, name: team.name }))}

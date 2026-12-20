@@ -10,6 +10,7 @@ import { requireActiveSeason } from "@/lib/active-season";
 import { hasReachedMoment, leagueMomentFromSeason } from "@/lib/league-moments";
 import { loadEditableLeagueState, type EditableLeagueState } from "@/lib/league-state";
 import { replaceLeagueStateIfUnchanged } from "@/lib/league-state-persistence";
+import { phaseChanged, publicationMatches, readPhaseRevision } from "@/lib/phase-revision";
 import { suggestPlayerName } from "@/lib/player-name-matching";
 import { movePlayerToRoleBoundary, orderPlayerListByRole } from "@/lib/player-list-order";
 import { alignActiveRosterEntries, referencedPlayerNames, syncActiveRosterRoles } from "@/lib/player-list-reconciliation";
@@ -24,6 +25,7 @@ export type PlayerListImportMismatch = {
 };
 export type PlayerListImportPreview = {
   previewKey: string;
+  revision: string;
   players: PlayerListEntry[];
   mismatches: PlayerListImportMismatch[];
 };
@@ -205,14 +207,14 @@ export async function preparePlayerListImport(
   if (file.size > 8_000_000) return { error: "Il file supera il limite di 8 MB." };
 
   try {
-    const players = await playersFromWorkbook(file);
-    if (!players.length) throw new Error("Il foglio Listone non contiene giocatori.");
-    const supabase = await createSupabaseServerClient();
-    if (!supabase) throw new Error("Supabase non configurato.");
+    const activeSeason = await requireActiveSeason();
+    const { supabase } = activeSeason;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error("Sessione scaduta.");
+    const revision = await readPhaseRevision(supabase);
+    const players = await playersFromWorkbook(file);
+    if (!players.length) throw new Error("Il foglio Listone non contiene giocatori.");
     const current = await loadEditableLeagueState();
-    const activeSeason = await requireActiveSeason();
     if (hasReachedMoment(leagueMomentFromSeason(activeSeason.season), "contract_delivery")
       && eligibilityChanged(players, current.playerList)) {
       throw new Error("Dopo la consegna dei contratti le indicazioni Rookie e U23 non sono più modificabili.");
@@ -229,6 +231,7 @@ export async function preparePlayerListImport(
       .sort((left, right) => left.sourceName.localeCompare(right.sourceName, "it"));
     return {
       preview: {
+        revision,
         previewKey: `${Date.now()}-${file.name}`,
         players,
         mismatches,
@@ -243,12 +246,13 @@ export async function confirmPlayerListImport(formData: FormData) {
   try {
     const importedPlayers = validatePlayers(JSON.parse(String(formData.get("imported_players_json") ?? "[]")) as unknown);
     const resolutions = parseResolutions(formData.get("resolutions_json"));
-    const supabase = await createSupabaseServerClient();
-    if (!supabase) throw new Error("Supabase non configurato.");
+    const activeSeason = await requireActiveSeason();
+    const { supabase } = activeSeason;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error("Sessione scaduta.");
+    const revision = await readPhaseRevision(supabase);
+    if (!publicationMatches(formData, revision, true)) throw new Error(phaseChanged);
     const current = await loadEditableLeagueState();
-    const activeSeason = await requireActiveSeason();
     if (hasReachedMoment(leagueMomentFromSeason(activeSeason.season), "contract_delivery")
       && eligibilityChanged(importedPlayers, current.playerList)) {
       throw new Error("Dopo la consegna dei contratti le indicazioni Rookie e U23 non sono più modificabili.");
@@ -307,12 +311,13 @@ export async function confirmPlayerListImport(formData: FormData) {
       playerList: orderedPlayers,
       playerListStatus: "published",
     };
-    const response = await replaceLeagueStateIfUnchanged(
-      supabase,
-      current,
-      nextState,
-      "Pubblicazione del listone ufficiale",
-    );
+    const response = await supabase.rpc("save_verified_publication", {
+      expected_revision: revision,
+      publication: "player_list",
+      expected_state: current,
+      next_state: nextState,
+      summary: "Pubblicazione del listone ufficiale",
+    });
     if (response.error) throw new Error(response.error.message);
     revalidatePlayerListPaths();
     redirect(`/admin/listone?imported=${orderedPlayers.length}&aligned=${requiredSources.length}`);

@@ -20,7 +20,7 @@ import {
   freeReleaseReasonValues,
   type FreeReleaseReason,
 } from "@/lib/free-release";
-import { isUnresolvedTeamOption } from "@/lib/team-option-contract";
+import { canCutPendingPlayoffOption, isUnresolvedTeamOption } from "@/lib/team-option-contract";
 import { canReintegrateDpe, dpeRequirementsConfirmation } from "@/lib/dpe-rules";
 import { contractExtensionCost } from "@/lib/contract-extension";
 import { getRosterSlotLimits } from "@/lib/roster-slot-limits";
@@ -235,7 +235,7 @@ function availableOperations(player: AdminRosterPlayer, team: AdminRosterTeam, p
   const choices: OperationChoice[] = [];
   const unresolvedTeamOption = isUnresolvedTeamOption(player, props.leagueMoment, props.seasonName);
   if (player.state === "active" && player.isExtensionEligible && player.expiryYear === props.seasonEndYear && operationWindows.extensions(props.leagueMoment)) choices.push({ value: "extension", label: "Estensione contrattuale" });
-  if (player.state === "active" && !unresolvedTeamOption) choices.push({ value: "cut", label: "Taglio" });
+  if (player.state === "active" && (!unresolvedTeamOption || canCutPendingPlayoffOption(player, props.leagueMoment))) choices.push({ value: "cut", label: "Taglio" });
   if (operationWindows.scheduledCut(props.leagueMoment) && player.scheduledSeasonEndCut) {
     choices.push({ value: "cancel_scheduled_cut", label: "Annulla taglio programmato" });
   } else if (

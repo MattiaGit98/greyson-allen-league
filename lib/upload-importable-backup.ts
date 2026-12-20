@@ -55,7 +55,7 @@ export async function uploadImportableBackup(
         if (error || !freshAccessToken) throw new Error("Sessione scaduta durante il caricamento.");
         request.setHeader("authorization", `Bearer ${freshAccessToken}`);
       },
-      onError: (cause) => reject(new Error(`Caricamento del backup non riuscito: ${cause.message}`)),
+      onError: () => reject(new Error("Caricamento del backup interrotto. Verifica la connessione e la sessione. Ripristino non avviato.")),
       onSuccess: () => resolve(),
     });
     upload.start();

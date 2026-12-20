@@ -41,6 +41,24 @@ it("salva il nuovo dettaglio leggibile sia per un singolo movimento sia in grupp
 });
 
 describe("movement reversal", () => {
+  it.each(["scambio", "acquisto_asta", "movimento_annullato", "scelta_draft"])("blocca %s delle annate precedenti", (operationType) => {
+    expect(movementUndoWindowError({
+      operationType, movementSeasonName: "2026/27", currentSeasonName: "2027/28",
+      currentMoment: "auction_start", isLatestDraftChoice: true,
+    })).toMatch(/stagioni concluse/);
+  });
+
+  it("blocca il ripristino del costo intero dopo una stretch contestuale in asta se il cap è stato speso", () => {
+    const current = state("AAA");
+    const restored = state("AAA");
+    const base = { ...current.rosterEntries[0], contract: "27", cost: 950 };
+    current.rosterEntries = [base, { ...base, name: "Taglio", state: "cut", contract: "29", cost: 30 }, { ...base, name: "Acquisto", cost: 1 }];
+    restored.rosterEntries = [base, { ...base, name: "Taglio", cost: 90 }];
+    const settings = { seasonName: "2026/27", phase: "offseason", currentMoment: "auction_start", teamOptionsResolved: true } as const;
+    expect(movementReversalCapErrors(current, restored, settings)).toEqual(["AAA: Il cap libero 2026/27 sarebbe -40 (limite 1000)."]);
+    expect(movementReversalCapErrors(restored, current, settings)).toEqual([]);
+  });
+
   it("restores a traded player when the affected player is unchanged", () => {
     const before = state("AAA");
     const after = state("BBB");
@@ -87,11 +105,13 @@ describe("movement reversal", () => {
   it("consente di annullare la segnalazione playoff solo prima della riapertura free agency", () => {
     const input = {
       operationType: "team_option_playoff",
+      playoffWindowOpen: true,
       movementSeasonName: "2026/27",
       undoBeforeMoment: "free_agency_reopening",
       currentSeasonName: "2026/27",
     } as const;
     expect(movementUndoWindowError({ ...input, currentMoment: "free_agency_end" })).toBeNull();
+    expect(movementUndoWindowError({ ...input, currentMoment: "free_agency_end", playoffWindowOpen: false })).toMatch(/postseason/);
     expect(movementUndoWindowError({ ...input, currentMoment: "free_agency_reopening" })).toMatch(/non è più annullabile/);
   });
 
@@ -147,6 +167,20 @@ describe("movement reversal", () => {
       currentSeasonName: "2026/27",
       currentMoment: "auction_start",
     })).toMatch(/annullamento del Draft.*Inizio asta/i);
+  });
+
+  it.each([
+    ["auction_completed", "auction_start", "auction_completed"],
+    ["auction_start", "team_option_deadline", "auction_start"],
+    ["team_option_deadline", "offseason_start", "team_option_deadline"],
+    ["free_agency_reopening", "free_agency_end", "free_agency_reopening"],
+  ] as const)("ricontrolla alla conferma il ripristino prima di %s", (undoBeforeMoment, open, closed) => {
+    const input = {
+      operationType: "movimento_annullato", movementSeasonName: "2026/27",
+      currentSeasonName: "2026/27", undoBeforeMoment, playoffWindowOpen: true,
+    };
+    expect(movementUndoWindowError({ ...input, currentMoment: open })).toBeNull();
+    expect(movementUndoWindowError({ ...input, currentMoment: closed })).toBeTruthy();
   });
 
   it("allows an auction assignment reversal only while the auction is open", () => {

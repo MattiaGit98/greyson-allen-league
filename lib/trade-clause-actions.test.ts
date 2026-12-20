@@ -4,6 +4,7 @@ import { applyValidatedTrade, existingTradeClauseAgreements, tradePickId, type T
 import { registerTrade } from "../app/admin/scambi/actions";
 import { fullMovementDetail } from "./movement-display";
 import { splitTradeMovementSummary } from "./trade-movement-display";
+import type { LeagueMoment } from "./league-moments";
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), load: vi.fn(), persist: vi.fn(), revalidate: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: mocks.client }));
@@ -34,7 +35,7 @@ vi.mock("@/lib/trade-movement-display", async () => import("./trade-movement-dis
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(decodeURIComponent(url)); } }));
 
-function setup() {
+function setup(moment: LeagueMoment = "team_option_deadline", signedIn = true) {
   const state = emptyLeagueState();
   state.teams = ["AAA", "BBB", "CCC"].map((code) => ({ code, name: code, owner: code, slug: code, credits: 0, cost: 0, players: 0, cutPlayers: 0, qualifyingOffers: 0, draftAssets: 0, nextSeasonCredits: 0, followingSeasonCredits: 0 }));
   state.draftAssets = [
@@ -42,8 +43,8 @@ function setup() {
     { label: "Scelta", year: 2028, round: "2° giro", originOrOverall: "AAA", teamCode: "AAA" },
     { label: "Scelta", year: 2028, round: "1° giro", originOrOverall: "CCC", teamCode: "CCC" },
   ];
-  mocks.client.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: "admin-fixture" } } }) },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { name: "2026/27", status: "offseason", team_options_resolved: true, trade_deadline_passed: false, timeline_moment: "team_option_deadline" }, error: null }) }) }) }) });
+  mocks.client.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "admin-fixture" } : null } }) },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { name: "2026/27", status: moment === "trade_deadline" ? "regular_season" : moment === "auction_start" ? "auction" : "offseason", team_options_resolved: true, trade_deadline_passed: moment === "trade_deadline", timeline_moment: moment }, error: null }) }) }) }) });
   mocks.load.mockResolvedValue(state);
   mocks.persist.mockResolvedValue({ error: null });
   const ids = state.draftAssets.map((pick, index) => tradePickId(pick.teamCode, index, pick));
@@ -57,6 +58,36 @@ function form(payload: TradeTransactionPayload) {
   return data;
 }
 beforeEach(() => vi.clearAllMocks());
+
+describe("rettifiche dell’admin a mercato chiuso", () => {
+  it.each(["auction_start", "trade_deadline"] as const)("in %s blocca gli scambi ordinari e consente solo la rettifica confermata", async (moment) => {
+    const { payload } = setup(moment);
+    const request = form(payload);
+    await expect(registerTrade(request)).rejects.toThrow(/soltanto le rettifiche/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+    request.set("record_as_correction", "true");
+    request.set("role_minimum_confirmed", "true");
+    await expect(registerTrade(request)).rejects.toThrow(/updated=.*Rettifica/);
+    expect(mocks.persist.mock.calls[0][3]).toBe("rettifica_admin_scambio");
+  });
+
+  it("non riapre il sign and trade tramite la conferma di rettifica", async () => {
+    const { payload } = setup("trade_deadline");
+    payload.signAndTrade = { kind: "free_agent", playerSource: "list", playerName: "Giocatore", playerRole: "G", realTeam: "", signerTeamCode: "AAA", price: 1, destinationSlot: "regular" };
+    const request = form(payload);
+    request.set("record_as_correction", "true");
+    await expect(registerTrade(request)).rejects.toThrow(/senza sign and trade/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+  });
+
+  it("non registra rettifiche senza sessione", async () => {
+    const { payload } = setup("trade_deadline", false);
+    const request = form(payload);
+    request.set("record_as_correction", "true");
+    await expect(registerTrade(request)).rejects.toThrow(/Sessione scaduta/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+  });
+});
 
 describe("salvataggio server delle clausole sui proprietari finali", () => {
   const protectionRecap = [

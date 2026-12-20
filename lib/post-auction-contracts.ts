@@ -118,7 +118,7 @@ function validateDraft(
   if (entry.state === "cut" && entry.slot !== "regular") {
     throw new Error(`${entry.name}: un giocatore già tagliato deve restare fuori dagli slot attivi.`);
   }
-  if (entry.auctionAcquisition && entry.slot !== "regular") {
+  if (entry.auctionAcquisition && entry.slot !== "regular" && entry.slot !== "dpe") {
     throw new Error(`${entry.name}: un acquisto tramite Q.O. o come RFA deve restare nel roster.`);
   }
   const auctionPrice = entry.auctionPrice ?? entry.cost;

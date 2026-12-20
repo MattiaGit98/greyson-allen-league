@@ -166,7 +166,7 @@ export default async function TradeSimulatorPage() {
         tradeDeadlinePassed={tradeDeadlineHasPassed(leagueMoment)}
         tradesOpen={operationWindows.trades(leagueMoment)}
         qualifyingOfferTransfersOpen={!hasReachedMoment(leagueMoment, "auction_completed")}
-        enforceOffseasonCap={!hasReachedMoment(leagueMoment, "auction_start")}
+        enforceOffseasonCap={!hasReachedMoment(leagueMoment, "auction_completed")}
         enforceRoleMinimums={roleMinimumChecksApply(phase, leagueMoment)}
         includeDpeInRoleMinimums={dpeCountsForRoleMinimums(leagueMoment)}
         tradableDraftYears={tradableDraftYears}

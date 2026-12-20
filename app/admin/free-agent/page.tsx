@@ -1,3 +1,4 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { loadEditableLeagueState } from "@/lib/league-state";
 import { calculateCapSpace, followingSeasonName, seasonEndYear } from "@/lib/season-time";
 import { FreeAgentPanel } from "./free-agent-panel";
@@ -87,7 +88,7 @@ export default async function FreeAgentPage({ searchParams }: { searchParams: Pr
   return (
     <section className="section page-top admin-dashboard free-agent-admin-page">
       {query.updated && <p className="notice success">{query.updated}</p>}
-      {query.error && <p className="notice error">Operazione non riuscita: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Operazione non riuscita")}</p>}
       {!freeAgencyOpen && <p className="notice"><strong>Free agency chiusa.</strong> {hasReachedMoment(leagueMoment, "free_agency_end")
         ? "Riaprirà con l’avanzamento alla fase Riapertura free agency."
         : "Aprirà dopo la consegna dei contratti."}</p>}

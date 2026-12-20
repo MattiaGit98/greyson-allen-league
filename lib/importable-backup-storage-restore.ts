@@ -1,3 +1,4 @@
+import { uncertainRestore } from "./restore-import-response";
 import {
   parseImportableLeagueBackup,
   type ImportableLeagueBackup,
@@ -103,10 +104,8 @@ export async function restoreUploadedImportableBackup(
       await dependencies.restore(backup);
       restoreCompleted = true;
     } catch (cause) {
-      throw new UploadedBackupRestoreError(
-        cause instanceof Error ? cause.message : "Il ripristino PostgreSQL non è riuscito.",
-        { status: 400, cause },
-      );
+      if (cause instanceof UploadedBackupRestoreError) throw cause;
+      throw new UploadedBackupRestoreError(uncertainRestore, { status: 502, cause });
     }
   } catch (cause) {
     primaryError = cause instanceof UploadedBackupRestoreError

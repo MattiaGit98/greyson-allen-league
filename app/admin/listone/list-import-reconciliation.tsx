@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useMemo, useState, useTransition, type FormEvent } from "react";
 import { nbaTeams } from "@/data/nba-teams";
 import type { PlayerListEntry } from "@/lib/league-types";
@@ -30,7 +31,7 @@ export function PlayerListImport({ showRealTeam }: { showRealTeam: boolean }) {
         </label>
         <button className="button primary" type="submit" disabled={pending}>{pending ? "Analisi…" : "Importa come ufficiale"}</button>
       </form>
-      {state.error && <p className="notice error list-import-error">Importazione non riuscita: {state.error}</p>}
+      {state.error && <p className="notice error list-import-error">{adminOperationError(state.error, "Importazione non riuscita")}</p>}
       {state.preview && <ReconciliationDialog preview={state.preview} showRealTeam={showRealTeam} key={state.preview.previewKey} />}
     </>
   );
@@ -64,7 +65,8 @@ function ReconciliationDialog({ preview, showRealTeam }: { preview: NonNullable<
     setBackupError("");
     setBackupPending(true);
     try {
-      await downloadImportableBackup();
+      formData.set("preview_revision", preview.revision);
+      formData.set("backup_revision", await downloadImportableBackup(preview.revision));
       startPublishing(() => confirmPlayerListImport(formData));
     } catch (error) {
       setBackupError(error instanceof Error ? error.message : "Backup non riuscito.");
@@ -80,7 +82,7 @@ function ReconciliationDialog({ preview, showRealTeam }: { preview: NonNullable<
         <input type="hidden" name="resolutions_json" value={JSON.stringify(serialized)} />
         <div className="auction-modal-header">
           <div><span>Importazione listone ufficiale</span><strong>Verifica abbinamenti</strong><small>{preview.players.length} righe importate · {preview.mismatches.length} nomi da controllare</small></div>
-          <button type="button" onClick={() => setDismissed(true)} aria-label="Chiudi">×</button>
+          <button type="button" disabled={backupPending || publishing} onClick={() => setDismissed(true)} aria-label="Chiudi">×</button>
         </div>
         <div className="auction-modal-body list-reconciliation-body">
           {preview.mismatches.length ? (
@@ -97,7 +99,7 @@ function ReconciliationDialog({ preview, showRealTeam }: { preview: NonNullable<
                         ? <small className="real-team-text">X{showRealTeam ? ` · ${resolution.realTeam === "FA" ? "Nessuna squadra NBA" : resolution.realTeam}` : ""}</small>
                         : <small>{mismatch.suggestedName === resolution.targetName ? "Corrispondenza consigliata" : "Corrispondenza modificata"}</small>}
                     </div>
-                    <button type="button" onClick={() => setEditingSource(mismatch.sourceName)}>Modifica</button>
+                    <button type="button" disabled={backupPending || publishing} onClick={() => setEditingSource(mismatch.sourceName)}>Modifica</button>
                   </div>
                 );
               })}

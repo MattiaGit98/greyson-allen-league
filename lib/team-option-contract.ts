@@ -30,6 +30,13 @@ export function isUnresolvedTeamOption(
     || Boolean(activeSeasonName && isRookieExtensionDecisionDue(entry, activeSeasonName));
 }
 
+export function canCutPendingPlayoffOption(
+  entry: Pick<RosterEntry, "contract" | "playoffTeamOptionUsedSeason">,
+  moment: LeagueMoment,
+) {
+  return moment === "offseason_start" && entry.contract === "T.O." && Boolean(entry.playoffTeamOptionUsedSeason);
+}
+
 export function rookieExtensionExpiryYear(contract: string, referenceYear?: number) {
   const match = contract.trim().match(rookieExtensionPattern);
   if (!match) return null;

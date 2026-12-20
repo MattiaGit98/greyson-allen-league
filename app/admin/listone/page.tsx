@@ -1,3 +1,4 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { loadEditableLeagueState } from "@/lib/league-state";
 import { requireActiveSeason } from "@/lib/active-season";
 import { hasReachedMoment, leagueMomentFromSeason } from "@/lib/league-moments";
@@ -22,7 +23,7 @@ export default async function PlayerListAdminPage({ searchParams }: { searchPara
         <PlayerListImport showRealTeam={!hasReachedMoment(moment, "auction_completed")} />
       </div>
       {query.imported && <p className="notice success">Listone ufficiale importato: {query.imported} giocatori · {query.aligned ?? 0} nomi allineati.</p>}
-      {query.error && <p className="notice error">Importazione non riuscita: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Importazione non riuscita")}</p>}
       <PlayerListEditor
         initialPlayers={state.playerList}
         initialStatus={state.playerListStatus}

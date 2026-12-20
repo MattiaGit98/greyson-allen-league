@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useState, type CSSProperties } from "react";
 import {
   bracketUnknownTeamCode,
@@ -92,7 +93,7 @@ function CompetitionForm({
         <strong>Salvataggio bloccato</strong>
         <ul>{validationErrors.map((error) => <li key={error}>{error}</li>)}</ul>
       </div>}
-      {state.error && <p className="notice error">{state.error}</p>}
+      {state.error && <p className="notice error">{adminOperationError(state.error)}</p>}
       {state.message && <p className="notice success">{state.message}</p>}
       <button className="button primary content-save-button" type="submit" disabled={pending || validationErrors.length > 0}>
         {pending ? "Salvataggio…" : "Salva modifiche"}

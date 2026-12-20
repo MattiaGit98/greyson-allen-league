@@ -142,6 +142,7 @@ export function TradeBuilder({
 }) {
   const twoWaySlotLimit = getRosterSlotLimits(teams[0] ?? {}).two_way;
   const simulator = mode === "simulator";
+  const correctionOnly = !simulator && Boolean(registerAction) && !tradesOpen && !signAndTrade;
   const [participantCodes, setParticipantCodes] = useState(() => {
     if (!signAndTrade) return teams.slice(0, 2).map((team) => team.code);
     const other = teams.find((team) => team.code !== signAndTrade.signerTeamCode);
@@ -215,6 +216,8 @@ export function TradeBuilder({
     phase,
     tradeDeadlinePassed,
     tradesOpen,
+    adminCorrection: correctionOnly,
+    includeDpeInRoleMinimums,
     enforceOffseasonCap,
     tradableDraftYears,
     protectionCounterpartyDraftYears,
@@ -250,7 +253,7 @@ export function TradeBuilder({
     cuts,
     promotions,
     stretches,
-  }), [cuts, stretches, effectiveExistingClauseChanges, enforceOffseasonCap, enforceRoleMinimums, includeDpeInRoleMinimums, participants, phase, pickClauses, pickMoves, playerMoves, promotions, protectionCounterpartyDraftYears, qualifyingOfferMoves, qualifyingOfferTransfersOpen, tradableDraftYears, tradeDeadlinePassed, tradesOpen, twoWaySlotLimit]);
+  }), [correctionOnly, cuts, stretches, effectiveExistingClauseChanges, enforceOffseasonCap, enforceRoleMinimums, includeDpeInRoleMinimums, participants, phase, pickClauses, pickMoves, playerMoves, promotions, protectionCounterpartyDraftYears, qualifyingOfferMoves, qualifyingOfferTransfersOpen, tradableDraftYears, tradeDeadlinePassed, tradesOpen, twoWaySlotLimit]);
   const capWarnings = [...new Set([
     ...evaluation.warnings
       .filter((warning) => warning.code.includes("CAP"))
@@ -457,6 +460,8 @@ export function TradeBuilder({
         if (!(submitter instanceof HTMLElement) || submitter.dataset.tradeFinalSubmit !== "true") {
           event.preventDefault();
           if (simulationValid) setConfirmationOpen(true);
+        } else if (!simulationValid || (correctionOnly && !recordAsCorrection)) {
+          event.preventDefault();
         }
       }}
     >
@@ -593,7 +598,7 @@ export function TradeBuilder({
             disabled={!simulationValid}
             onClick={() => setConfirmationOpen(true)}
           >
-            {simulationValid ? "Conferma scambio" : "Operazione non disponibile"}
+            {simulationValid ? (correctionOnly ? "Conferma rettifica" : "Conferma scambio") : "Operazione non disponibile"}
           </button>
           {confirmationOpen && (
             <div
@@ -607,7 +612,7 @@ export function TradeBuilder({
                 <header className="auction-modal-header">
                   <div>
                     <span>Riepilogo definitivo</span>
-                    <strong id="trade-confirmation-title">Conferma scambio</strong>
+                    <strong id="trade-confirmation-title">{correctionOnly ? "Conferma rettifica" : "Conferma scambio"}</strong>
                     <small>Controlla il testo prima di registrare il movimento.</small>
                   </div>
                 </header>
@@ -621,12 +626,14 @@ export function TradeBuilder({
                       checked={recordAsCorrection}
                       onChange={(event) => setRecordAsCorrection(event.target.checked)}
                     />
-                    <span>Registra questo movimento come rettifica dell’admin anziché come scambio.</span>
+                    <span>{correctionOnly
+                      ? "Confermo di registrare questa operazione come rettifica dell’admin a mercato chiuso."
+                      : "Registra questo movimento come rettifica dell’admin anziché come scambio."}</span>
                   </label>
                 </div>
                 <footer className="auction-modal-actions">
                   <button className="button secondary" type="button" onClick={() => setConfirmationOpen(false)}>Chiudi</button>
-                  <button className="button primary" type="submit" data-trade-final-submit="true">Conferma definitivamente</button>
+                  <button className="button primary" type="submit" data-trade-final-submit="true" disabled={!simulationValid || (correctionOnly && !recordAsCorrection)}>Conferma definitivamente</button>
                 </footer>
               </section>
             </div>

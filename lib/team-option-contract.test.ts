@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { RosterEntry } from "./league-types";
+import { applyContextualContractCut } from "./stretch-provision";
 import {
   applyRookieExtension,
   applyStandardContractCut,
+  canCutPendingPlayoffOption,
   annualTeamOptionContract,
   annualTeamOptionExpiryYear,
   destinationAfterTeamOptionExercise,
@@ -25,6 +27,14 @@ const option: RosterEntry = {
 };
 
 describe("contratti da rookie", () => {
+  it("può tagliare la T.O. playoff obbligatoria nell'offseason anche con stretch", () => {
+    const marked = { ...option, slot: "g_league" as const, playoffTeamOptionUsedSeason: "2026/27" };
+    expect(canCutPendingPlayoffOption(option, "offseason_start")).toBe(false);
+    expect(canCutPendingPlayoffOption(marked, "offseason_start")).toBe(true);
+    expect(applyContextualContractCut(marked, 2028, "offseason_start")).toMatchObject({ contract: "28", state: "cut", cost: 5 });
+    expect(applyContextualContractCut(marked, 2028, "offseason_start", 2)).toMatchObject({ contract: "29", state: "cut", cost: 3 });
+  });
+
   it("considera da risolvere le T.O. e soltanto le R.E. giunte alla propria offseason", () => {
     expect(isUnresolvedTeamOption(option, "offseason_start", "2026/27")).toBe(true);
     expect(isUnresolvedTeamOption(option, "team_option_deadline", "2026/27")).toBe(false);

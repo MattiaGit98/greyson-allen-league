@@ -23,6 +23,35 @@ const teams: TradeTeamState[] = [
 ];
 
 describe("trade rules", () => {
+  it("applica il limite di 1000 anche agli scambi di rettifica in asta", () => {
+    const result = evaluateTrade({
+      phase: "auction", adminCorrection: true, tradesOpen: false,
+      teams: [teams[0], { ...teams[1], currentCost: 990 }],
+      playerMoves: [{ id: "p", fromTeamCode: "AAA", toTeamCode: "BBB", cost: 50, capCost: 50, role: "A", sourceSlot: "two_way", destinationSlot: "two_way" }],
+      pickMoves: [], cuts: [],
+    });
+    expect(result.warnings.map(w => w.code)).toContain("TRADE_OFFSEASON_CAP_BBB");
+  });
+
+  it("aggiorna i ruoli DPE solo alla riapertura, anche per tagli in entrata", () => {
+    const input = {
+      phase: "regular_season",
+      teams: [{ ...teams[0], slots: { ...teams[0].slots, dpe: 1 } }, teams[1]],
+      playerMoves: [{ id: "p", fromTeamCode: "AAA", toTeamCode: "BBB", cost: 50, capCost: 50, role: "G" as const, sourceSlot: "dpe" as const, destinationSlot: "dpe" as const }],
+      pickMoves: [], cuts: [],
+    };
+    expect(evaluateTrade(input).calculated.teamResults.map(t => t.roles.G)).toEqual([5, 5]);
+    const reopened = { ...input, includeDpeInRoleMinimums: true };
+    const results = evaluateTrade(reopened).calculated.teamResults;
+    expect(results.map(t => t.roles.G)).toEqual([4, 6]);
+    // La DPE non pesa, ma la guardia mancante richiede un credito di riserva.
+    expect(results.map(t => t.costAfter)).toEqual([701, 650]);
+    expect(results[0].requiredRoleFreeAgents).toBe(1);
+    expect(results[0].missingRoles.G).toBe(1);
+    const cut = evaluateTrade({ ...reopened, cuts: [{ id: "p", teamCode: "BBB", cost: 50, role: "G", slot: "dpe" }] });
+    expect(cut.calculated.teamResults[1]).toMatchObject({ roles: { G: 5 }, costAfter: 700 });
+  });
+
   it("sostituisce il peso di due anni residui con tre rate anche nei cap futuri", () => {
     const input = {
       phase: "offseason" as const,

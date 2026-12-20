@@ -15,14 +15,15 @@ describe("forceable salary-cap warnings", () => {
     expect(salaryCapWarningsForSpaces({ before: [-10, 10, 10], after: [-11, 10, 10], seasonNames: seasons, phase: "offseason" })).toHaveLength(1);
   });
 
-  it("chiude il limite offseason all'inizio dell'asta", () => {
+  it("mantiene il limite di 1000 durante l'asta", () => {
     expect(salaryCapWarningsForSpaces({
       before: [10, 10, 10],
       after: [-1, 10, 10],
       seasonNames: seasons,
       phase: "offseason",
       currentMoment: "auction_start",
-    })).toHaveLength(0);
+    })).toHaveLength(1);
+    expect(salaryCapWarningsForSpaces({ before: [-3], after: [-2], seasonNames: seasons, phase: "auction" })).toHaveLength(0);
   });
 
   it("allows the seasonal room between 1000 and 1100", () => {

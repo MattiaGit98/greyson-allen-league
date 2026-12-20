@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { uncertainRestore } from "@/lib/restore-import-response";
 import { backupImportBucket } from "@/lib/backup-import-storage";
 import {
   assertBackupRestoreAdministrator,
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
   }
 
   let storagePath: string;
+  let revision: unknown;
   try {
     const text = await request.text();
     if (new TextEncoder().encode(text).byteLength > maximumRequestBytes) {
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
       return jsonError("Percorso del backup temporaneo mancante.", 400);
     }
     storagePath = body.storagePath;
+    revision = body.revision;
   } catch {
     return jsonError("Richiesta di ripristino non valida.", 400);
   }
@@ -69,10 +72,25 @@ export async function POST(request: Request) {
         },
       },
       async restore(backup) {
+        if (typeof revision !== "string" || !/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision))) {
+          throw new UploadedBackupRestoreError("Backup preventivo non verificabile. Ripeti il ripristino.", { status: 409 });
+        }
         const response = await supabase.rpc("restore_importable_league_backup", {
           backup_document: backup,
+          expected_revision: revision,
         });
-        if (response.error) throw new Error(response.error.message);
+        if (response.error?.code === "40001" || response.error?.code === "55P03") {
+          throw new UploadedBackupRestoreError("La lega è cambiata o è in corso un salvataggio. Ripeti il ripristino con un nuovo backup preventivo.", { status: 409 });
+        }
+        if (response.error) {
+          if (response.error.code === "57014") {
+            throw new UploadedBackupRestoreError("Il database ha interrotto il ripristino prima del completamento.");
+          }
+          if (!response.error.code || response.status >= 500) throw new Error(uncertainRestore);
+          throw new UploadedBackupRestoreError(
+            response.error.code === "P0001" ? response.error.message : "Il database ha rifiutato il ripristino.",
+          );
+        }
       },
     });
 
@@ -105,10 +123,10 @@ function revalidateLeaguePages() {
 function restoreErrorResponse(cause: unknown) {
   const error = cause instanceof UploadedBackupRestoreError
     ? cause
-    : new UploadedBackupRestoreError("Ripristino non riuscito.", { status: 500, cause });
+    : new UploadedBackupRestoreError(uncertainRestore, { status: 500, cause });
   return Response.json({
     ok: false,
-    error: error.restoreCompleted
+    error: error.restoreCompleted || error.status >= 500
       ? error.message
       : `Ripristino non riuscito: ${error.message} Nessun dato è stato modificato.`,
     restoreCompleted: error.restoreCompleted,

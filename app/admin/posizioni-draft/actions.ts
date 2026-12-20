@@ -11,7 +11,7 @@ import {
 import { initializeDraftHistory } from "@/lib/draft-history";
 import { loadHistoryCompetitionState } from "@/lib/history-competition-store";
 import { loadEditableLeagueState } from "@/lib/league-state";
-import { replaceLeagueStateIfUnchanged } from "@/lib/league-state-persistence";
+import { phaseChanged, publicationMatches, readPhaseRevision } from "@/lib/phase-revision";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const returnPath = "/admin/posizioni-draft";
@@ -33,6 +33,8 @@ async function saveDraftPositions(formData: FormData, finalize: boolean) {
   if (!supabase) fail("Supabase non configurato.");
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) fail("Sessione scaduta.");
+  const revision = await readPhaseRevision(supabase).catch(() => fail("Impossibile verificare la versione della lega."));
+  if (!publicationMatches(formData, revision, finalize)) fail(phaseChanged);
   const [state, history] = await Promise.all([
     loadEditableLeagueState(),
     loadHistoryCompetitionState(),
@@ -88,22 +90,23 @@ async function saveDraftPositions(formData: FormData, finalize: boolean) {
     } catch (error) {
       fail(error instanceof Error ? error.message : "Storico Draft non valido.");
     }
-    response = await supabase.rpc("apply_league_state_and_history_movement", {
-      expected_before_state: state,
+    response = await supabase.rpc("save_verified_publication", {
+      expected_revision: revision,
+      publication: "draft_final",
+      expected_state: state,
       next_state: nextState,
-      history_category: "Draft",
-      expected_before_history: history.competitions.Draft,
+      expected_history: history.competitions.Draft,
       next_history: nextHistory,
-      movement_type: "ordine_draft_finale",
-      movement_summary: `Ordine definitivo Draft ${draftYear}: ${assignments.length} posizioni e ${assignments.filter((assignment) => assignment.isBonus).length} scelte bonus`,
+      summary: `Ordine definitivo Draft ${draftYear}: ${assignments.length} posizioni e ${assignments.filter((assignment) => assignment.isBonus).length} scelte bonus`,
     });
   } else {
-    response = await replaceLeagueStateIfUnchanged(
-      supabase,
-      state,
-      nextState,
-      `Salvataggio della bozza delle posizioni Draft ${draftYear}`,
-    );
+    response = await supabase.rpc("save_verified_publication", {
+      expected_revision: revision,
+      publication: "draft_preview",
+      expected_state: state,
+      next_state: nextState,
+      summary: `Salvataggio della bozza delle posizioni Draft ${draftYear}`,
+    });
   }
   if (response.error) fail(response.error.message);
   ["/squadre", "/storico", "/movimenti", "/admin", "/admin/draft", "/admin/storico", "/admin/movimenti", returnPath]

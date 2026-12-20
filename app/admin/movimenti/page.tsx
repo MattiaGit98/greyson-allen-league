@@ -1,4 +1,6 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { requireActiveSeason } from "@/lib/active-season";
+import { normalizePhaseDates, playoffTeamOptionWindowOpen, todayInRome } from "@/lib/phase-calendar";
 import { leagueMomentFromSeason } from "@/lib/league-moments";
 import { draftChoiceBelongsToSeason, movementUndoWindowError } from "@/lib/league-movements";
 import { conciseMovementDetail, movementOperationLabel, movementSearchFilter, normalizeMovementSearchQuery } from "@/lib/movement-display";
@@ -11,6 +13,7 @@ export default async function MovementAdminPage({ searchParams }: { searchParams
   const textFilter = movementSearchFilter(searchQuery);
   const { supabase, season } = await requireActiveSeason();
   const currentMoment = leagueMomentFromSeason(season);
+  const playoffWindowOpen = playoffTeamOptionWindowOpen(currentMoment, normalizePhaseDates(season.phase_dates), todayInRome());
   let movementRequest = supabase.from("league_movements").select("id,operation_type,summary,season_name,undo_before_moment,created_at,reverted_at");
   if (textFilter) movementRequest = movementRequest.or(textFilter);
   const [response, draftChoicesResponse] = await Promise.all([
@@ -30,14 +33,13 @@ export default async function MovementAdminPage({ searchParams }: { searchParams
     draftChoiceBelongsToSeason(movement.season_name, movement.after_history, season.name)
   ))?.id ?? null;
   const movements = (response.data ?? []).map((movement) => {
-    const legacyRookieDecision = !movement.season_name
-      && (movement.operation_type === "team_option" || movement.operation_type === "rookie_extension");
-    const reason = movement.reverted_at ? "Movimento già annullato" : legacyRookieDecision ? null : movementUndoWindowError({
+    const reason = movement.reverted_at ? "Movimento già annullato" : movementUndoWindowError({
       operationType: movement.operation_type,
       movementSeasonName: movement.season_name,
       undoBeforeMoment: movement.undo_before_moment,
       currentSeasonName: season.name,
       currentMoment,
+      playoffWindowOpen,
       isLatestDraftChoice: movement.id === latestDraftChoiceId,
     });
     return { ...movement, reversible: !reason, reason };
@@ -45,7 +47,7 @@ export default async function MovementAdminPage({ searchParams }: { searchParams
   return (
     <section className="section page-top admin-dashboard movement-admin-page">
       {query.reverted && <p className="notice success">Movimento annullato e stato precedente ripristinato.</p>}
-      {query.error && <p className="notice error">Annullamento non riuscito: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Annullamento non riuscito")}</p>}
       <div className="movement-admin-search">
         <MovementTextSearch initialValue={searchQuery} path="/admin/movimenti" />
       </div>

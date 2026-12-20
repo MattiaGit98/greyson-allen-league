@@ -69,10 +69,12 @@ export async function registerTrade(formData: FormData) {
   if (seasonResponse.error || !seasonResponse.data) fail(seasonResponse.error?.message ?? "Nessuna stagione attiva.");
   const season = seasonResponse.data;
   const moment = leagueMomentFromSeason(season);
-  if (!operationWindows.trades(moment)) {
+  const tradesOpen = operationWindows.trades(moment);
+  const adminCorrection = recordAsCorrection && !payload.signAndTrade;
+  if (!tradesOpen && !adminCorrection) {
     fail(tradesAreSuspendedForAuction(moment)
-      ? "Gli scambi sono sospesi da Inizio asta fino a Termine asta."
-      : "Gli scambi non sono disponibili dopo la trade deadline.");
+      ? "Gli scambi sono sospesi durante l’asta. Sono ammesse soltanto le rettifiche dell’admin, senza sign and trade."
+      : "Gli scambi sono chiusi dopo la trade deadline. Sono ammesse soltanto le rettifiche dell’admin, senza sign and trade.");
   }
 
   const [originalState, history] = await Promise.all([
@@ -458,8 +460,10 @@ export async function registerTrade(formData: FormData) {
     twoWaySlotLimit: state.twoWaySlotLimit,
     phase: season.status,
     tradeDeadlinePassed: tradeDeadlineHasPassed(moment),
-    tradesOpen: operationWindows.trades(moment),
-    enforceOffseasonCap: !hasReachedMoment(moment, "auction_start"),
+    tradesOpen,
+    adminCorrection,
+    includeDpeInRoleMinimums: dpeCountsForRoleMinimums(moment),
+    enforceOffseasonCap: !hasReachedMoment(moment, "auction_completed"),
     enforceRoleMinimums: roleMinimumChecksApply(season.status, moment),
     tradableDraftYears,
     protectionCounterpartyDraftYears,
@@ -633,7 +637,7 @@ export async function registerTrade(formData: FormData) {
   if (response.error) fail(response.error.message);
   ["/squadre", "/giocatori", "/movimenti", "/storico", "/admin", path, "/admin/draft", "/admin/contratti", "/admin/posizioni-draft"]
     .forEach((route) => revalidatePath(route));
-  redirect(`${path}?updated=${encodeURIComponent(provisionalSignAndTrade ? "Sign and trade registrato." : "Scambio registrato.")}`);
+  redirect(`${path}?updated=${encodeURIComponent(recordAsCorrection ? "Rettifica dell’admin registrata." : provisionalSignAndTrade ? "Sign and trade registrato." : "Scambio registrato.")}`);
 
   function scheduledCost(entry: (typeof state.rosterEntries)[number], targetSeason: string) {
     return 1000 - calculateCapSpace({

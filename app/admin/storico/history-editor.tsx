@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useState } from "react";
 import {
   aggregateHistoryNames,
@@ -122,7 +123,7 @@ function HistoryCategoryForm({
           {selected?.content.kind === "winning_roster" && <HistoryWinningRosterEditor content={selected.content} onChange={updateSelected} />}
         </>
       )}
-      {state.error && <p className="notice error">{state.error}</p>}
+      {state.error && <p className="notice error">{adminOperationError(state.error)}</p>}
       {state.message && <p className="notice success">{state.message}</p>}
       <button className="button primary content-save-button" type="submit" disabled={pending}>{pending ? "Salvataggio…" : "Salva storico"}</button>
     </form>

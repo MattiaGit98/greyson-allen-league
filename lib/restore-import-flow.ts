@@ -1,9 +1,9 @@
 export type RestoreImportStage = "backup" | "upload" | "verify" | "cleanup";
 
 export type RestoreImportFlowDependencies<Result> = {
-  downloadCurrentBackup(): Promise<void>;
+  downloadCurrentBackup(): Promise<string>;
   uploadBackup(registerStoragePath: (path: string) => void): Promise<string>;
-  requestRestore(storagePath: string): Promise<Result>;
+  requestRestore(storagePath: string, revision: string): Promise<Result>;
   removeTemporaryBackup(storagePath: string): Promise<void>;
   onStage(stage: RestoreImportStage): void;
   onCleanupError?(cause: unknown): void;
@@ -15,7 +15,7 @@ export async function executeRestoreImportFlow<Result>(
   let storagePath = "";
 
   dependencies.onStage("backup");
-  await dependencies.downloadCurrentBackup();
+  const revision = await dependencies.downloadCurrentBackup();
 
   dependencies.onStage("upload");
   try {
@@ -25,7 +25,7 @@ export async function executeRestoreImportFlow<Result>(
     storagePath = uploadedPath;
 
     dependencies.onStage("verify");
-    return await dependencies.requestRestore(storagePath);
+    return await dependencies.requestRestore(storagePath, revision);
   } finally {
     if (storagePath) {
       dependencies.onStage("cleanup");

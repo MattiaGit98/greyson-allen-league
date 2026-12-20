@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyLeagueState, type EditableLeagueState } from "./league-state";
+import { applyRosterCorrections } from "./roster-corrections";
+import { applyDpeActivation } from "./dpe-operations";
+import { entriesForDpeAdjustedCap } from "./dpe-rules";
 import {
   applyPostAuctionContractDrafts,
   missingPostAuctionContractDrafts,
@@ -46,6 +49,28 @@ function draft(playerName: string, patch: Partial<PostAuctionContractDraft> = {}
 }
 
 describe("bozze private dei contratti post asta", () => {
+  it("consegna il contratto in DPE anche per RFA senza spostarlo o concedere una T.O.", () => {
+    const input = state();
+    input.rosterEntries[0].auctionAcquisition = "restricted_free_agent";
+    input.rosterEntries = applyDpeActivation({ rosterEntries: input.rosterEntries, teamCode: "AAA", playerName: "Guardia", seasonName, leagueMoment: "auction_completed" });
+    const deliver = (contractKind: PostAuctionContractDraft["contractKind"]) =>
+      applyPostAuctionContractDrafts({ state: input, seasonName, drafts: [draft("Guardia", { contractKind }), draft("Rookie")] });
+    expect(() => deliver("team_option")).toThrow("restricted free agent");
+    const player = deliver("triennial").rosterEntries[0];
+    expect(player).toMatchObject({ slot: "dpe", cost: 90, contract: "29" });
+    expect(entriesForDpeAdjustedCap([player], 0)).toEqual([]);
+    expect(entriesForDpeAdjustedCap([player], 1)).toEqual([player]);
+  });
+
+  it("usa il prezzo rettificato per lo sconto e la soglia EXT", () => {
+    const input = state();
+    Object.assign(input.rosterEntries[0], { cost: 210, auctionPrice: 210 });
+    const corrected = applyRosterCorrections({ state: input, teamCode: "AAA", seasonName, leagueMoment: "auction_completed",
+      corrections: [{ sourceIndex: 0, playerName: "Guardia", cost: 180, contract: "PENDING", remove: false }] });
+    const delivered = applyPostAuctionContractDrafts({ state: corrected.state, seasonName, drafts: [draft("Guardia", { contractKind: "triennial" }), draft("Rookie")] });
+    expect(delivered.rosterEntries[0]).toMatchObject({ cost: 162, auctionPrice: 180, contract: "29" });
+  });
+
   it("individua i giocatori ancora senza bozza", () => {
     expect(missingPostAuctionContractDrafts(state(), [draft("Guardia")], seasonName).map((entry) => entry.name))
       .toEqual(["Rookie"]);

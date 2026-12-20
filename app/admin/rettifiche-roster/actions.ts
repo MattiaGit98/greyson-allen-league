@@ -99,7 +99,13 @@ export async function saveRosterCorrections(formData: FormData) {
     });
   }
 
-  const response = await persistLeagueMovements(activeSeason.supabase, state, movementState, movements);
+  const response = await persistLeagueMovements(activeSeason.supabase, state, movementState, movements, {
+    seasonName: activeSeason.season.name,
+    teamCode,
+    players: leagueMoment === "auction_completed" ? applied.changes.flatMap(({ before, after }) =>
+      after?.contract === "PENDING" && before.cost !== after.cost ? [before.name] : []
+    ) : [],
+  });
   if (response.error) fail(response.error.message);
   [
     "/squadre",
@@ -109,6 +115,7 @@ export async function saveRosterCorrections(formData: FormData) {
     "/admin/movimenti",
     "/admin/altre-operazioni",
     "/admin/impostazioni",
+    "/admin/contratti",
     path,
   ].forEach((route) => revalidatePath(route));
   redirect(`${path}?updated=${applied.changes.length + Number(Boolean(applied.addition))}`);

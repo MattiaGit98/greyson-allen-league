@@ -1,10 +1,7 @@
-import { loadCompetitionState } from "./competition-store";
+import type { loadCompetitionState } from "./competition-store";
 import { loadHistoryCompetitionState } from "./history-competition-store";
 import { leagueMomentLabels } from "./league-moments";
 import type { EditableLeagueState } from "./league-state";
-import type { createSupabaseServerClient } from "./supabase/server";
-
-type Supabase = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
 export type PhaseSeasonSnapshot = {
   id: string;
@@ -16,18 +13,15 @@ export type PhaseSeasonSnapshot = {
   phase_dates?: unknown;
 };
 
-export async function savePhaseBackup(
-  supabase: Supabase,
+export async function preparePhaseBackup(
   season: PhaseSeasonSnapshot,
   state: EditableLeagueState,
   fromPhase: string,
   toPhase: string,
+  competitions: Awaited<ReturnType<typeof loadCompetitionState>>,
 ) {
-  const [history, competitions] = await Promise.all([
-    loadHistoryCompetitionState(),
-    loadCompetitionState(),
-  ]);
-  return supabase.from("league_phase_backups").insert({
+  const history = await loadHistoryCompetitionState();
+  return {
     season_id: season.id,
     from_phase: fromPhase,
     to_phase: toPhase,
@@ -35,7 +29,7 @@ export async function savePhaseBackup(
     state_snapshot: state,
     history_snapshot: history.competitions,
     competition_snapshot: competitions.competitions,
-  }).select("id").single();
+  };
 }
 
 export const phaseStepLabels: Record<string, string> = {

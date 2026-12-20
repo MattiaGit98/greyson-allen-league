@@ -55,6 +55,7 @@ export async function persistLeagueMovements(
   before: EditableLeagueState,
   after: EditableLeagueState,
   movements: LeagueMovementDraft[],
+  resetDrafts?: { seasonName: string; teamCode: string; players: string[] },
 ) {
   if (!movements.length) {
     return { data: null, error: { message: "Nessun movimento da registrare." } };
@@ -83,7 +84,7 @@ export async function persistLeagueMovements(
     previousState = cleanedMovement.after;
     return cleanedMovement;
   });
-  return supabase.rpc("apply_league_state_movements", {
+  const payload = {
     expected_before_state: before,
     next_state: cleanedAfter,
     movement_rows: cleanedMovements.map((movement) => ({
@@ -94,7 +95,16 @@ export async function persistLeagueMovements(
       season_name: movement.seasonName ?? null,
       undo_before_moment: movement.undoBeforeMoment ?? null,
     })),
-  });
+  };
+  if (resetDrafts?.players.length) {
+    return supabase.rpc("apply_corrected_auction_prices", {
+      ...payload,
+      requested_season_name: resetDrafts.seasonName,
+      requested_team_code: resetDrafts.teamCode,
+      corrected_players: resetDrafts.players,
+    });
+  }
+  return supabase.rpc("apply_league_state_movements", payload);
 }
 
 export function movementUndoWindowError({
@@ -103,6 +113,7 @@ export function movementUndoWindowError({
   undoBeforeMoment,
   currentSeasonName,
   currentMoment,
+  playoffWindowOpen = false,
   isLatestDraftChoice = false,
 }: {
   operationType: string;
@@ -110,10 +121,14 @@ export function movementUndoWindowError({
   undoBeforeMoment?: string | null;
   currentSeasonName: string;
   currentMoment: LeagueMoment;
+  playoffWindowOpen?: boolean;
   isLatestDraftChoice?: boolean;
 }) {
   if (operationType === "ordine_draft_finale") {
     return "L'ordine definitivo del Draft non può essere annullato.";
+  }
+  if (movementSeasonName && movementSeasonName !== currentSeasonName) {
+    return "I movimenti delle stagioni concluse non sono più annullabili.";
   }
   if (operationType === "scelta_draft") {
     if (!operationWindows.draft(currentMoment)) {
@@ -121,29 +136,29 @@ export function movementUndoWindowError({
     }
     return isLatestDraftChoice ? null : "Puoi annullare soltanto l'ultima scelta effettuata nel Draft in corso.";
   }
+  if (!movementSeasonName) {
+    return "Questo movimento non contiene l'annata necessaria per annullarlo in sicurezza.";
+  }
   if (undoBeforeMoment === "auction_start" && !operationWindows.draft(currentMoment)) {
     return "Questo annullamento del Draft non può più essere modificato dall'Inizio asta.";
   }
   if (operationType === "team_option_playoff" || undoBeforeMoment === "free_agency_reopening") {
-    if (!movementSeasonName || movementSeasonName !== currentSeasonName || hasReachedMoment(currentMoment, "free_agency_reopening")) {
+    if (hasReachedMoment(currentMoment, "free_agency_reopening")) {
       return "La segnalazione playoff non è più annullabile dalla Riapertura free agency.";
+    }
+    if (currentMoment !== "free_agency_end" || !playoffWindowOpen) {
+      return "La segnalazione playoff è modificabile soltanto durante la postseason prima della Riapertura free agency.";
     }
   }
   if (operationType === "consegna_contratti") {
     return "La consegna dei contratti non può essere annullata dal registro movimenti.";
   }
-  if (operationType === "acquisto_asta" && !operationWindows.auction(currentMoment)) {
-    return "Un'assegnazione d'asta non può più essere annullata dopo il Termine asta.";
+  if ((operationType === "acquisto_asta" || undoBeforeMoment === "auction_completed") && !operationWindows.auction(currentMoment)) {
+    return "Un'assegnazione d'asta non può più essere annullata o ripristinata dopo il Termine asta.";
   }
   const isRookieContractDecision = operationType === "team_option" || operationType === "rookie_extension";
   if (!isRookieContractDecision && undoBeforeMoment !== "team_option_deadline") return null;
-  if (isRookieContractDecision && !movementSeasonName) {
-    return "Questo movimento non contiene l'annata necessaria per annullarlo in sicurezza.";
-  }
-  if (
-    (movementSeasonName && movementSeasonName !== currentSeasonName)
-    || hasReachedMoment(currentMoment, "team_option_deadline")
-  ) {
+  if (hasReachedMoment(currentMoment, "team_option_deadline")) {
     return "Le decisioni sui contratti da rookie non sono più annullabili dopo la relativa scadenza.";
   }
   return null;
@@ -170,10 +185,6 @@ export function draftChoiceBelongsToSeason(
       && Boolean(((row as Record<string, unknown>).player as string).trim())
     ));
   });
-}
-
-export function auctionAssignmentReversalDuringAuction(operationType: string, currentMoment: LeagueMoment) {
-  return operationType === "acquisto_asta" && operationWindows.auction(currentMoment);
 }
 
 export function movementUndoMetadataFromState(value: unknown) {
@@ -258,9 +269,12 @@ export function movementReversalCapErrors(
         countTeamOptions,
       })
     ));
+    const before = spacesFor(current.rosterEntries);
+    const after = spacesFor(restored.rosterEntries);
+    if (after.every((space, index) => space === before[index])) return [];
     return salaryCapWarningsForSpaces({
-      before: spacesFor(current.rosterEntries),
-      after: spacesFor(restored.rosterEntries),
+      before,
+      after,
       seasonNames,
       phase: input.phase,
       currentMoment: input.currentMoment,

@@ -42,7 +42,7 @@ describe("rettifiche roster", () => {
     expect(normalizeRosterCorrectionContract("28 (EXT)")).toBeNull();
   });
 
-  it("propone T.O., R.E. corrente e quattro contratti per ciascuno dei tre anni", () => {
+  it("propone l'annuale con T.O. soltanto per l'annata corrente", () => {
     expect(rosterCorrectionContractOptions("2026/27", "offseason_start")).toEqual([
       { value: "T.O.", label: "T.O." },
       { value: "26 + R.E.", label: "R.E." },
@@ -52,12 +52,10 @@ describe("rettifiche roster", () => {
       { value: "27 (Q)", label: "27 → Q.O." },
       { value: "27 (E)", label: "27 EXT" },
       { value: "28", label: "28" },
-      { value: "28 + T.O.", label: "28 + T.O." },
       { value: "28 + R.E.", label: "28 + R.E." },
       { value: "28 (Q)", label: "28 → Q.O." },
       { value: "28 (E)", label: "28 EXT" },
       { value: "29", label: "29" },
-      { value: "29 + T.O.", label: "29 + T.O." },
       { value: "29 + R.E.", label: "29 + R.E." },
       { value: "29 (Q)", label: "29 → Q.O." },
       { value: "29 (E)", label: "29 EXT" },

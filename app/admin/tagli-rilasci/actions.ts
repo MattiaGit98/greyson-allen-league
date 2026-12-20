@@ -17,7 +17,7 @@ import {
   isFreeReleaseReason,
   type FreeReleaseReason,
 } from "@/lib/free-release";
-import { isUnresolvedTeamOption } from "@/lib/team-option-contract";
+import { canCutPendingPlayoffOption, isUnresolvedTeamOption } from "@/lib/team-option-contract";
 import { roleMinimumRecoverySlotErrorForEntries, roleMinimumShortage } from "@/lib/role-minimums";
 
 export async function applyRosterExitOperation(formData: FormData) {
@@ -48,7 +48,8 @@ export async function applyRosterExitOperation(formData: FormData) {
     rookie: listedPlayer?.rookie ?? false,
     under23: listedPlayer?.under23 ?? false,
   };
-  if (isUnresolvedTeamOption(entry, leagueMoment, season.name)) {
+  if (isUnresolvedTeamOption(entry, leagueMoment, season.name)
+    && !(kind === "cut" && canCutPendingPlayoffOption(entry, leagueMoment))) {
     operationError(returnPath, "Un contratto da rookie ancora da risolvere può essere gestito soltanto nel pannello Contratti da rookie.");
   }
   if (kind === "cut" && entry.state !== "active") operationError(returnPath, "Puoi tagliare soltanto un giocatore attivo.");

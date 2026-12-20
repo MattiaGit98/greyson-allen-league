@@ -15,11 +15,13 @@ type AssignmentRow = {
 };
 
 export function DraftPositionPanel({
+  revision,
   draftYear,
   teams,
   initialAssignments,
   finalized,
 }: {
+  revision: string;
   draftYear: number | null;
   teams: TeamOption[];
   initialAssignments: AssignmentRow[];
@@ -84,8 +86,8 @@ export function DraftPositionPanel({
     setBackupError("");
     setBackupPending(true);
     try {
-      await downloadImportableBackup();
       const formData = new FormData(formRef.current);
+      formData.set("backup_revision", await downloadImportableBackup(revision));
       startFinalizing(() => finalizeDraftPositions(formData));
     } catch (error) {
       setBackupError(error instanceof Error ? error.message : "Backup non riuscito.");
@@ -100,6 +102,7 @@ export function DraftPositionPanel({
 
   return (
     <form ref={formRef} action={saveDraftPositionDraft} className={`draft-position-panel ${finalized ? "finalized" : ""}`}>
+      <input type="hidden" name="preview_revision" value={revision} />
       <input type="hidden" name="draft_year" value={draftYear} />
       <input type="hidden" name="positions_json" value={JSON.stringify(assignments)} />
       <div className="draft-position-year">
@@ -146,11 +149,11 @@ export function DraftPositionPanel({
       </div>
 
       {reviewingFinalSave && finalChecksPassed && (
-        <div className="auction-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReviewingFinalSave(false); }}>
+        <div className="auction-modal-backdrop" role="presentation" onMouseDown={(event) => { if (!backupPending && !finalizing && event.target === event.currentTarget) setReviewingFinalSave(false); }}>
           <section className="auction-modal draft-position-final-modal" role="alertdialog" aria-modal="true" aria-label={`Conferma ordine definitivo Draft ${draftYear}`}>
             <div className="auction-modal-header">
               <div><span>Salvataggio finale</span><strong>Draft {draftYear}</strong><small>{assignments.length} posizioni complete</small></div>
-              <button type="button" onClick={() => setReviewingFinalSave(false)} aria-label="Chiudi">×</button>
+              <button type="button" disabled={backupPending || finalizing} onClick={() => setReviewingFinalSave(false)} aria-label="Chiudi">×</button>
             </div>
             <div className="auction-modal-body">
               <ul className="draft-position-final-checks">

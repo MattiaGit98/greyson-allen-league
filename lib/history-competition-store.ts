@@ -1,4 +1,4 @@
-import { loadCompetitionState } from "@/lib/competition-store";
+import type { loadCompetitionState } from "@/lib/competition-store";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { BracketContent, CompetitionName, RankingContent } from "@/lib/competitions";
 import {
@@ -13,12 +13,11 @@ import {
   type HistoryRankingContent,
 } from "@/lib/history-competitions";
 
-export async function loadHistoryCompetitionState() {
+export async function loadHistoryCompetitionState(only?: "Albo d'oro" | "Draft") {
   const supabase = await createSupabaseServerClient();
   if (!supabase) throw new Error("Supabase non configurato: impossibile caricare lo storico.");
-  const response = await supabase
-    .from("history_competition_content")
-    .select("category,entries");
+  const query = supabase.from("history_competition_content").select("category,entries");
+  const response = await (only ? query.eq("category", only) : query);
   if (response.error) throw new Error(`Storico non disponibile: ${response.error.message}`);
 
   const competitions = emptyHistoryCompetitionMap();
@@ -30,8 +29,7 @@ export async function loadHistoryCompetitionState() {
   return { competitions };
 }
 
-export async function loadCurrentHistoryImports() {
-  const { competitions, teams, season, playoffSnapshot } = await loadCompetitionState();
+export function buildCurrentHistoryImports({ competitions, teams, season, playoffSnapshot }: Awaited<ReturnType<typeof loadCompetitionState>>) {
   const teamByCode = new Map(teams.map((team) => [team.code, team.name]));
   const contents: Partial<Record<AutomaticallyArchivedHistoryName, HistoryEntryContent>> = {};
 

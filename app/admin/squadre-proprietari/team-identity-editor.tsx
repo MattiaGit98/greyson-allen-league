@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useEffect, useState } from "react";
 import type { TeamSummary } from "@/lib/league-types";
 import { saveTeamIdentity, type TeamIdentitySaveState } from "./actions";
@@ -43,7 +44,7 @@ function IdentityForm({ team }: { team: TeamSummary }) {
         <strong>{name || "—"}</strong>
         <span>{owner || "—"}</span>
       </div>
-      {state.error && <p className="notice error">{state.error}</p>}
+      {state.error && <p className="notice error">{adminOperationError(state.error)}</p>}
       {state.message && <p className="notice success">{state.message}</p>}
       <button className="button primary" type="submit" disabled={pending}>{pending ? "Salvataggio…" : "Salva squadra"}</button>
     </form>

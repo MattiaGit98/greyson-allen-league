@@ -114,7 +114,8 @@ function calculateLeagueAdvanceCore(input: LeagueAdvanceInput) {
     })
     .map((entry) => ({
       ...entry,
-      contract: isAnnualTeamOptionContract(entry) ? "T.O." : entry.contract,
+      contract: isAnnualTeamOptionContract(entry) && contractExpiryYear(entry.contract, expiringYear) === expiringYear
+        ? "T.O." : entry.contract,
       endedPreviousSeasonInGLeague: entry.state === "active" && entry.slot === "g_league",
       twoWayPromotionLocked: false,
       dpeActivatedAfterDeadline: undefined,

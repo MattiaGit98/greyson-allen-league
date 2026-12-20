@@ -1,3 +1,4 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { loadEditableLeagueState } from "@/lib/league-state";
 import { calculateCapSpace, followingSeasonName, seasonEndYear, shouldCountTeamOptions } from "@/lib/season-time";
 import { TradeBuilder } from "./trade-builder";
@@ -27,11 +28,14 @@ export default async function TradesPage({
   const phase = activeSeason.season.status;
   const seasonName = activeSeason.season.name;
   const leagueMoment = leagueMomentFromSeason(activeSeason.season);
+  const tradesOpen = operationWindows.trades(leagueMoment);
   const tradesSuspendedForAuction = tradesAreSuspendedForAuction(leagueMoment);
   let signAndTrade = null;
   let signAndTradeError = "";
   const signAndTradeRequest = parseSignAndTradeRequest(query);
-  if (signAndTradeRequest) {
+  if (signAndTradeRequest && !tradesOpen) {
+    signAndTradeError = "Il mercato degli scambi è chiuso.";
+  } else if (signAndTradeRequest) {
     try {
       signAndTrade = buildSignAndTradeProvisional({
         state: rawLeagueState,
@@ -189,15 +193,17 @@ export default async function TradesPage({
   return (
     <section className="section page-top admin-dashboard">
       {query.updated && <p className="notice success">{query.updated}</p>}
-      {query.error && <p className="notice error">Operazione non riuscita: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Operazione non riuscita")}</p>}
       {signAndTradeError && <p className="notice error">Sign and trade non disponibile: {signAndTradeError}</p>}
-      {tradesSuspendedForAuction && <p className="notice">Gli scambi sono sospesi da Inizio asta fino a Termine asta.</p>}
+      {!tradesOpen && <p className="notice">
+        {tradesSuspendedForAuction ? "Gli scambi ordinari sono sospesi durante l’asta." : "Il mercato degli scambi è chiuso dopo la trade deadline."} Da qui puoi registrare soltanto una rettifica dell’admin.
+      </p>}
       <TradeBuilder
         phase={phase}
         tradeDeadlinePassed={tradeDeadlineHasPassed(leagueMoment)}
-        tradesOpen={operationWindows.trades(leagueMoment)}
+        tradesOpen={tradesOpen}
         qualifyingOfferTransfersOpen={!hasReachedMoment(leagueMoment, "auction_completed")}
-        enforceOffseasonCap={!hasReachedMoment(leagueMoment, "auction_start")}
+        enforceOffseasonCap={!hasReachedMoment(leagueMoment, "auction_completed")}
         enforceRoleMinimums={roleMinimumChecksApply(phase, leagueMoment)}
         includeDpeInRoleMinimums={dpeCountsForRoleMinimums(leagueMoment)}
         tradableDraftYears={tradableDraftYears}

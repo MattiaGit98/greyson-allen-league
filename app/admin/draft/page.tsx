@@ -1,3 +1,4 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { compareDraftPicks } from "@/lib/draft-rules";
 import { draftTeamSlotCounts } from "@/lib/draft-assignment";
 import { nextDraftYear } from "@/lib/draft-positions";
@@ -77,7 +78,7 @@ export default async function DraftAdminPage({
   return (
     <section className="section page-top admin-dashboard">
       {query.assigned && <p className="notice success">{query.assigned}</p>}
-      {query.error && <p className="notice error">Assegnazione non riuscita: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Assegnazione non riuscita")}</p>}
       {!draftWindowOpen && <p className="notice">Il Draft è disponibile dalla scadenza delle T.O. fino all’inizio dell’asta.</p>}
       {draftWindowOpen && !officialListPublished && <p className="notice">Pubblica il listone ufficiale per rendere operativo il Draft.</p>}
       {draftWindowOpen && draftYear !== null && draftYear !== activeDraftYear && (

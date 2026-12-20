@@ -91,8 +91,6 @@ export function AuctionPanel({
   assignmentUndos: Record<string, {
     movementId: string;
     summary: string;
-    preview: { code: string; name: string; twoWaySlotLimit?: number; slotsBefore: { regular: number; two_way: number; g_league: number; dpe: number }; slotsAfter: { regular: number; two_way: number; g_league: number; dpe: number }; rolesBefore: { G: number; A: number; C: number }; rolesAfter: { G: number; A: number; C: number }; capSpaces: { seasonName: string; before: number; after: number }[] }[];
-    roleMinimumConfirmationRequired: boolean;
     disabled: boolean;
   }>;
 }) {
@@ -175,8 +173,6 @@ export function AuctionPanel({
             {assignmentUndo ? <UndoMovementButton
               movementId={assignmentUndo.movementId}
               summary={assignmentUndo.summary}
-                preview={assignmentUndo.preview}
-                roleMinimumConfirmationRequired={assignmentUndo.roleMinimumConfirmationRequired}
                 disabled={assignmentUndo.disabled || phase !== "auction"}
               triggerLabel="×"
               triggerClassName="auction-row-undo"

@@ -17,6 +17,8 @@ export class RestoreImportRequestError extends Error {
   }
 }
 
+export const uncertainRestore = "Esito del ripristino non confermato. Controlla lo stato della lega prima di riprovare.";
+
 export async function readRestoreImportResponse(response: Response): Promise<RestoreImportSuccess> {
   const body = await response.text();
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
@@ -32,9 +34,11 @@ export async function readRestoreImportResponse(response: Response): Promise<Res
   }
 
   if (!response.ok || document?.ok !== true) {
-    const serverMessage = typeof document?.error === "string" ? document.error : "";
+    const serverMessage = document?.ok === false && typeof document.error === "string" ? document.error : "";
     const message = serverMessage
-      || "Ripristino non riuscito: il server ha rifiutato la richiesta. Nessun dato è stato modificato.";
+      || (response.status === 413
+        ? "Ripristino non riuscito: il server ha rifiutato la richiesta. Nessun dato è stato modificato."
+        : uncertainRestore);
     throw new RestoreImportRequestError(
       message,
       document?.restoreCompleted === true,
@@ -47,9 +51,7 @@ export async function readRestoreImportResponse(response: Response): Promise<Res
     || typeof document.timelineMoment !== "string"
     || typeof document.exportedAt !== "string"
   ) {
-    throw new RestoreImportRequestError(
-      "Ripristino non riuscito: il server ha restituito una risposta non valida. Verifica lo stato della lega prima di riprovare.",
-    );
+    throw new RestoreImportRequestError(uncertainRestore);
   }
 
   return {

@@ -1,4 +1,5 @@
-import { loadCurrentHistoryImports } from "@/lib/history-competition-store";
+import { adminOperationError } from "@/lib/admin-operation-error";
+import { loadCompetitionState } from "@/lib/competition-store";
 import { resolveWinningRoster } from "@/lib/winning-roster";
 import {
   leagueMomentFromSeason,
@@ -12,22 +13,24 @@ import { loadEditableLeagueState } from "@/lib/league-state";
 import { buildLeagueTransitionPreview } from "@/lib/league-transition";
 import { phaseStepLabels } from "@/lib/phase-backups";
 import { requireActiveSeason } from "@/lib/active-season";
+import { readPhaseRevision } from "@/lib/phase-revision";
 import { PhaseAdvanceButton } from "./phase-advance-button";
 import { AuctionEmergencyAutoDownload } from "./auction-emergency-auto-download";
 import { loadPostAuctionContractDrafts } from "@/lib/post-auction-contract-store";
 import { formatPhaseDate, normalizePhaseDates, phaseDateForTransition, todayInRome } from "@/lib/phase-calendar";
 
 export default async function LeagueSettingsPage({ searchParams }: { searchParams: Promise<{ error?: string; advanced?: string; stepped?: string; auction_export?: string }> }) {
-  const [query, activeSeason, state, currentHistory] = await Promise.all([
-    searchParams,
-    requireActiveSeason(),
-    loadEditableLeagueState(),
-    loadCurrentHistoryImports(),
-  ]);
+  const activeSeason = await requireActiveSeason();
+  const revision = await readPhaseRevision(activeSeason.supabase);
   const { supabase, season, error: seasonError, configured } = activeSeason;
   const currentMoment = leagueMomentFromSeason(season);
-  const contractDrafts = await loadPostAuctionContractDrafts(season.name);
   const transition = nextLeagueTransition(currentMoment);
+  const [query, state, currentHistory, contractDrafts] = await Promise.all([
+    searchParams,
+    loadEditableLeagueState(),
+    transition === "season_end" ? loadCompetitionState() : null,
+    transition === "contract_delivery" ? loadPostAuctionContractDrafts(season.name) : [],
+  ]);
   const phaseDates = normalizePhaseDates(season.phase_dates);
   const nextPhaseDate = phaseDateForTransition(phaseDates, transition);
   const todayIso = todayInRome();
@@ -38,8 +41,8 @@ export default async function LeagueSettingsPage({ searchParams }: { searchParam
     currentMoment,
     seasonName: season.name,
     state,
-    currentHistorySeason: currentHistory.season,
-    winningRoster: transition === "season_end" ? resolveWinningRoster(currentHistory.playoff, state.teams, state.rosterEntries) : undefined,
+    currentHistorySeason: currentHistory?.season.name,
+    winningRoster: currentHistory ? resolveWinningRoster(currentHistory.competitions.Playoff, state.teams, state.rosterEntries) : undefined,
     contractDrafts,
   });
   return (
@@ -49,7 +52,7 @@ export default async function LeagueSettingsPage({ searchParams }: { searchParam
         <AuctionEmergencyAutoDownload exportId={query.auction_export} />
       )}
       {query.advanced && <p className="notice success">Stagione conclusa. La lega è ora nell’offseason {query.advanced}.</p>}
-      {query.error && <p className="notice error">Operazione non riuscita: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Operazione non riuscita")}</p>}
       {seasonError && <p className="notice error">Aggiornamento SQL dei momenti della lega non ancora applicato: {seasonError.message}</p>}
       {!supabase && <p className="notice">Configurazione non disponibile.</p>}
 
@@ -68,7 +71,7 @@ export default async function LeagueSettingsPage({ searchParams }: { searchParam
         <b>→</b>
         <div><span>Prossimo passaggio</span><strong>{nextSeasonName} · {leagueMomentLabels[transition]}</strong></div>
         {configured
-          ? <PhaseAdvanceButton currentLabel={`${season.name} · ${leagueMomentLabels[currentMoment]}`} nextLabel={`${nextSeasonName} · ${leagueMomentLabels[transition]}`} preview={preview} missingPhaseDate={!nextPhaseDate} phaseDateNotReached={Boolean(nextPhaseDate && nextPhaseDate > todayIso)} />
+          ? <PhaseAdvanceButton key={revision} revision={revision} seasonName={season.name} currentMoment={currentMoment} currentLabel={`${season.name} · ${leagueMomentLabels[currentMoment]}`} nextLabel={`${nextSeasonName} · ${leagueMomentLabels[transition]}`} preview={preview} missingPhaseDate={!nextPhaseDate} phaseDateNotReached={Boolean(nextPhaseDate && nextPhaseDate > todayIso)} />
           : <button className="button primary" type="button" disabled>Esegui il prossimo passaggio</button>}
       </section>
 

@@ -23,13 +23,14 @@ describe("sequenza del ripristino importabile", () => {
   it("esegue backup, upload, restore e pulizia nell'ordine previsto", async () => {
     const events: string[] = [];
     const result = await executeRestoreImportFlow({
-      downloadCurrentBackup: async () => { events.push("download-preventivo"); },
+      downloadCurrentBackup: async () => { events.push("download-preventivo"); return "42"; },
       uploadBackup: async (registerPath) => {
         registerPath("utente/file.json");
         events.push("upload-diretto");
         return "utente/file.json";
       },
-      requestRestore: async (path) => {
+      requestRestore: async (path, revision) => {
+        expect(revision).toBe("42");
         events.push(`restore:${path}`);
         return "ripristinato";
       },
@@ -54,7 +55,7 @@ describe("sequenza del ripristino importabile", () => {
     const removeTemporaryBackup = vi.fn(async () => undefined);
 
     await expect(executeRestoreImportFlow({
-      downloadCurrentBackup: async () => undefined,
+      downloadCurrentBackup: async () => "42",
       uploadBackup: async (registerPath) => {
         registerPath("utente/parziale.json");
         throw new Error("Connessione interrotta");

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { buildRoleMinimumAlerts, formatRoleMinimumMissing } from "@/lib/admin-alerts";
-import { loadCurrentHistoryImports } from "@/lib/history-competition-store";
 import { loadEditableLeagueState } from "@/lib/league-state";
-import { leagueMomentFromSeason, leagueMomentLabels } from "@/lib/league-moments";
+import { leagueMomentFromSeason, leagueMomentLabels, nextLeagueTransition } from "@/lib/league-moments";
 import { roleMinimumChecksApply } from "@/lib/role-minimums";
 import { normalizePhaseDates, phaseDateForTransition } from "@/lib/phase-calendar";
 import { buildPreAdvanceChecklist, type PreAdvanceChecklist } from "@/lib/pre-advance-alerts";
@@ -68,19 +67,19 @@ const actionGroups = [
 ];
 
 export default async function AdminDashboardPage() {
-  const [activeSeason, leagueState, currentHistory] = await Promise.all([
-    requireActiveSeason(),
+  const season = requireActiveSeason();
+  const [activeSeason, leagueState, contractDrafts] = await Promise.all([
+    season,
     loadEditableLeagueState(),
-    loadCurrentHistoryImports(),
+    season.then(({ season }) => nextLeagueTransition(leagueMomentFromSeason(season)) === "contract_delivery"
+      ? loadPostAuctionContractDrafts(season.name) : []),
   ]);
   const seasonName = activeSeason.season.name;
   const leagueMoment = leagueMomentFromSeason(activeSeason.season);
-  const contractDrafts = await loadPostAuctionContractDrafts(seasonName);
   const preAdvanceChecklist = buildPreAdvanceChecklist({
     currentMoment: leagueMoment,
     seasonName,
     state: leagueState,
-    currentHistorySeason: currentHistory.season,
     contractDrafts,
   });
   const roleMinimumAlerts = roleMinimumChecksApply(activeSeason.season.status, leagueMoment)

@@ -10,6 +10,7 @@ import { executeRestoreImportFlow, type RestoreImportStage } from "@/lib/restore
 import {
   readRestoreImportResponse,
   RestoreImportRequestError,
+  uncertainRestore,
 } from "@/lib/restore-import-response";
 import {
   removeUploadedImportableBackup,
@@ -81,7 +82,7 @@ export function RestoreDataPanel({ restored }: { restored: boolean }) {
 
     try {
       await executeRestoreImportFlow({
-        downloadCurrentBackup: downloadImportableBackup,
+        downloadCurrentBackup: () => downloadImportableBackup({ purpose: "restore" }),
         uploadBackup: (registerStoragePath) => uploadImportableBackup(
           file,
           (uploadedBytes, totalBytes) => {
@@ -90,18 +91,21 @@ export function RestoreDataPanel({ restored }: { restored: boolean }) {
           },
           registerStoragePath,
         ),
-        async requestRestore(storagePath) {
+        async requestRestore(storagePath, revision) {
           const restoreStatusTimer = window.setTimeout(() => {
             setStatus("Ripristino della lega…");
           }, 750);
           try {
             const response = await fetch("/admin/importa-dati/apply", {
               method: "POST",
-              body: JSON.stringify({ storagePath }),
+              body: JSON.stringify({ storagePath, revision }),
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
             });
             return await readRestoreImportResponse(response);
+          } catch (cause) {
+            if (cause instanceof RestoreImportRequestError) throw cause;
+            throw new RestoreImportRequestError(uncertainRestore);
           } finally {
             window.clearTimeout(restoreStatusTimer);
           }

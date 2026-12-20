@@ -1,5 +1,6 @@
 "use client";
 
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useState } from "react";
 import { savePublicNotice, type PublicNoticeSaveState } from "./actions";
 
@@ -19,7 +20,7 @@ export function PublicNoticeEditor({ initialNotice }: { initialNotice: string })
         </label>
         <div className="public-notice-editor-actions">
           <small>{notice.length}/2000</small>
-          {state.error && <p className="notice error">{state.error}</p>}
+          {state.error && <p className="notice error">{adminOperationError(state.error)}</p>}
           {state.message && <p className="notice success">{state.message}</p>}
           <button className="button" type="submit" name="clear_notice" value="true" disabled={pending || !notice}>Svuota avviso</button>
           <button className="button primary" type="submit" disabled={pending}>{pending ? "Salvataggio…" : "Salva avviso"}</button>

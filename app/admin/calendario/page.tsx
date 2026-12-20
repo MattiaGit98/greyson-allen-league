@@ -1,3 +1,4 @@
+import { adminOperationError } from "@/lib/admin-operation-error";
 import { requireActiveSeason } from "@/lib/active-season";
 import { leagueMomentFromSeason } from "@/lib/league-moments";
 import { normalizePhaseDates, todayInRome } from "@/lib/phase-calendar";
@@ -22,7 +23,7 @@ export default async function CalendarAdminPage({ searchParams }: { searchParams
   return (
     <section className="section page-top admin-dashboard">
       {query.dates && <p className="notice success">Date delle fasi salvate.</p>}
-      {query.error && <p className="notice error">Date non salvate: {query.error}</p>}
+      {query.error && <p className="notice error">{adminOperationError(query.error, "Date non salvate")}</p>}
       <section className="calendar-admin-section">
         <header><span>Calendario della lega</span><strong>Date delle fasi</strong></header>
         <PhaseCalendarEditor

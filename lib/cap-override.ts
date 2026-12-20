@@ -1,4 +1,4 @@
-import { hasReachedMoment, type LeagueMoment } from "./league-moments";
+import type { LeagueMoment } from "./league-moments";
 
 export const capIssueCodes = new Set([
   "OFFSEASON_CAP",
@@ -47,14 +47,11 @@ export function salaryCapWarningsForSpaces(input: {
   const warnings: string[] = [];
   const currentBefore = input.before[0] ?? 0;
   const currentAfter = input.after[0] ?? 0;
-  const beforeAuction = input.phase === "offseason"
-    && (!input.currentMoment || !hasReachedMoment(input.currentMoment, "auction_start"));
-  const currentLimit = input.currentLimit ?? (beforeAuction ? 1000 : input.phase === "regular_season" ? 1100 : null);
+  const currentLimit = input.currentLimit ?? (input.phase === "regular_season" && input.currentMoment !== "auction_start" ? 1100 : 1000);
   const explicitHardCurrentLimit = input.currentLimit === 1000;
 
   if (
-    currentLimit !== null
-    && currentAfter < 1000 - currentLimit
+    currentAfter < 1000 - currentLimit
     && (explicitHardCurrentLimit || currentAfter < currentBefore)
   ) {
     warnings.push(`Il cap libero ${input.seasonNames[0]} sarebbe ${currentAfter} (limite ${currentLimit}).`);
