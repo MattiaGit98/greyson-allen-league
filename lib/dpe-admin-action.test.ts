@@ -64,7 +64,7 @@ describe("controlli server delle operazioni DPE", () => {
 
   it("salva il reintegro idoneo e conserva la normale registrazione del movimento", async () => {
     setup("trade_deadline", { dpeActivatedAfterDeadline: false });
-    await expect(applyDpeOperation(form("dpe_reintegrate"))).rejects.toThrow(/updated=.*Reintegro anticipato/);
+    await expect(applyDpeOperation(form("dpe_reintegrate"))).rejects.toThrow(/team=AAA&updated=.*Reintegro anticipato/);
     expect(mocks.persist).toHaveBeenCalledOnce();
     const args = mocks.persist.mock.calls[0];
     expect(args[2].rosterEntries.at(-1)).toMatchObject({ slot: "regular" });
@@ -74,7 +74,7 @@ describe("controlli server delle operazioni DPE", () => {
 
   it("consente l'esercizio dopo la deadline e registra NO R. senza cambiare costo o contratto", async () => {
     setup("trade_deadline", { slot: "regular" });
-    await expect(applyDpeOperation(form("dpe_activate"))).rejects.toThrow(/updated=.*Esercizio DPE/);
+    await expect(applyDpeOperation(form("dpe_activate"))).rejects.toThrow(/team=AAA&updated=.*Esercizio DPE/);
     expect(mocks.persist.mock.calls[0][2].rosterEntries.at(-1)).toMatchObject({ cost: 20, contract: "28", slot: "dpe", dpeActivatedAfterDeadline: true });
   });
 

@@ -118,7 +118,7 @@ export async function saveRosterCorrections(formData: FormData) {
     "/admin/contratti",
     path,
   ].forEach((route) => revalidatePath(route));
-  redirect(`${path}?updated=${applied.changes.length + Number(Boolean(applied.addition))}`);
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&updated=${applied.changes.length + Number(Boolean(applied.addition))}`);
 }
 
 function parseAddition(value: FormDataEntryValue | null): RosterAdditionInput | null {

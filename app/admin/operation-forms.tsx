@@ -1,5 +1,8 @@
 "use client";
 
+import { preserveFormValues } from "./preserve-form-values";
+import { useAdminTeam } from "@/app/admin/use-admin-team";
+
 import { useState, type ReactNode } from "react";
 import { allowedPostAuctionContracts, auctionAcquisitionLabel, isPostAuctionContractAssignmentCandidate, type PostAuctionContractKind } from "@/lib/auction-management";
 import { assignPostAuctionContracts } from "@/app/admin/contratti/actions";
@@ -110,7 +113,7 @@ function Validation({ errors, warnings = [] }: { errors: string[]; warnings?: st
 
 export function TeamOptionForm(props: OperationProps) {
   const slotLimits = getRosterSlotLimits(props);
-  const [teamCode, setTeamCode] = useState(props.teams[0]?.code ?? "");
+  const [teamCode, setTeamCode] = useAdminTeam(props.teams);
   const [decisions, setDecisions] = useState<Record<string, "exercise" | "decline">>({});
   const [gLeagueDestinations, setGLeagueDestinations] = useState<Record<string, "two_way" | "regular">>({});
   const team = props.teams.find((item) => item.code === teamCode) ?? props.teams[0];
@@ -191,7 +194,7 @@ export function TeamOptionForm(props: OperationProps) {
   }));
 
   return (
-    <form action={saveRookieContractDecisions} className="team-option-workspace">
+    <form ref={preserveFormValues} action={saveRookieContractDecisions} className="team-option-workspace">
       <input type="hidden" name="team_code" value={teamCode} />
       <input type="hidden" name="decisions_json" value={JSON.stringify(serializedDecisions)} />
       <div className="team-option-editor">
@@ -287,7 +290,7 @@ export function TeamOptionForm(props: OperationProps) {
 }
 
 export function PlayoffTeamOptionForm(props: OperationProps) {
-  const [teamCode, setTeamCode] = useState(props.teams[0]?.code ?? "");
+  const [teamCode, setTeamCode] = useAdminTeam(props.teams);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const team = props.teams.find((item) => item.code === teamCode) ?? props.teams[0];
   const players = (team?.players ?? []).filter((player) => (
@@ -305,7 +308,7 @@ export function PlayoffTeamOptionForm(props: OperationProps) {
   ];
 
   return (
-    <form action={recordPlayoffTeamOptionUses} className="team-option-workspace playoff-team-option-workspace">
+    <form ref={preserveFormValues} action={recordPlayoffTeamOptionUses} className="team-option-workspace playoff-team-option-workspace">
       <input type="hidden" name="team_code" value={teamCode} />
       <input type="hidden" name="player_names_json" value={JSON.stringify(selectedPlayers.map((player) => player.name))} />
       <div className="team-option-editor">
@@ -359,7 +362,7 @@ export function PlayoffTeamOptionForm(props: OperationProps) {
 
 export function SlotMoveForm(props: OperationProps) {
   const slotLimits = getRosterSlotLimits(props);
-  const [teamCode, setTeamCode] = useState(props.teams[0]?.code ?? "");
+  const [teamCode, setTeamCode] = useAdminTeam(props.teams);
   const [destinations, setDestinations] = useState<Record<string, Exclude<Slot, "dpe">>>({});
   const team = props.teams.find((item) => item.code === teamCode) ?? props.teams[0];
   const players = (team?.players ?? []).filter((player) => player.state === "active" && player.slot !== "dpe");
@@ -412,7 +415,7 @@ export function SlotMoveForm(props: OperationProps) {
   }
 
   return (
-    <form action={moveRosterSlot} className="slot-management-workspace">
+    <form ref={preserveFormValues} action={moveRosterSlot} className="slot-management-workspace">
       <input type="hidden" name="team_code" value={teamCode} />
       <input type="hidden" name="moves_json" value={JSON.stringify(selectedMoves.map(({ player, destination }) => ({ playerName: player.name, destination })))} />
       <label className="admin-team-select">
@@ -488,7 +491,7 @@ export function SlotMoveForm(props: OperationProps) {
 
 
 export function PostAuctionContractForm(props: OperationProps & { contractDrafts: PostAuctionContractDraft[]; versions: Record<string, string> }) {
-  const [teamCode, setTeamCode] = useState(props.teams[0]?.code ?? "");
+  const [teamCode, setTeamCode] = useAdminTeam(props.teams);
   type ContractKind = PostAuctionContractKind;
   type ContractAssignment = { contract: ContractKind };
   const team = props.teams.find((item) => item.code === teamCode) ?? props.teams[0];
@@ -571,7 +574,7 @@ export function PostAuctionContractForm(props: OperationProps & { contractDrafts
   ];
 
   return (
-    <form action={assignPostAuctionContracts} className="contract-assignment-workspace">
+    <form ref={preserveFormValues} action={assignPostAuctionContracts} className="contract-assignment-workspace">
       <input type="hidden" name="team_code" value={teamCode} />
       <input type="hidden" name="assignments_json" value={JSON.stringify(serializedAssignments)} />
       <input type="hidden" name="draft_version" value={version} />

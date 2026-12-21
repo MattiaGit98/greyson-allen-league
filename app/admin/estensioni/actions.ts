@@ -82,7 +82,7 @@ export async function applyContractExtension(formData: FormData) {
   const response = await persistLeagueMovement(supabase, state, nextState, "estensione_contrattuale", `${playerName}: estensione esercitata da ${teamCode}; costo ${entry.cost} → ${newCost} crediti; scadenza ${String(endYear + 1).slice(-2)}`);
   if (response.error) fail(path, response.error.message);
   ["/squadre", "/giocatori", "/movimenti", "/admin", "/admin/altre-operazioni", path].forEach((route) => revalidatePath(route));
-  redirect(`${path}?updated=${encodeURIComponent(`Estensione registrata: ${playerName}.`)}`);
+  redirect(`${path}${path === defaultPath ? `?team=${encodeURIComponent(teamCode)}&` : "?"}updated=${encodeURIComponent(`Estensione registrata: ${playerName}.`)}`);
 }
 
 function fail(path: string, message: string): never {

@@ -1,5 +1,6 @@
 "use client";
 
+import { preserveFormValues } from "../preserve-form-values";
 import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useState, type CSSProperties } from "react";
 import {
@@ -83,7 +84,7 @@ function CompetitionForm({
   const validationErrors = content.kind === "cup_group" ? cupGroupValidationErrors(content, teams.map((team) => team.code))
     : name === "Playoff" && !playoffFinalMatch(content) ? [playoffFinalMatchCountError] : [];
   return (
-    <form action={action} className="content-editor-form competition-editor-form">
+    <form ref={preserveFormValues} action={action} className="content-editor-form competition-editor-form">
       <input type="hidden" name="competition_name" value={name} />
       <input type="hidden" name="content_json" value={JSON.stringify(content)} />
       {content.kind === "ranking" && <RankingEditor content={content} teams={teams} onChange={onChange} />}

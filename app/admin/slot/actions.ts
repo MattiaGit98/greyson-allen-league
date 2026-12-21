@@ -88,7 +88,7 @@ export async function moveRosterSlot(formData: FormData) {
   const updateMessage = changes.length === 1
     ? `${changes[0].playerName}: ${slotLabel(changes[0].sourceSlot)} → ${slotLabel(changes[0].destination)}.`
     : `${changes.length} spostamenti registrati per ${teamCode}.`;
-  redirect(`${path}?updated=${encodeURIComponent(updateMessage)}`);
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&updated=${encodeURIComponent(updateMessage)}`);
 }
 
 function parseMoves(value: FormDataEntryValue | null) {

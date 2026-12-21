@@ -1,18 +1,18 @@
 "use client";
 
+import { preserveFormValues } from "../preserve-form-values";
+import { useAdminTeam } from "@/app/admin/use-admin-team";
+
 import { adminOperationError } from "@/lib/admin-operation-error";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import type { TeamSummary } from "@/lib/league-types";
 import { saveTeamIdentity, type TeamIdentitySaveState } from "./actions";
 
 const initialState: TeamIdentitySaveState = {};
 
 export function TeamIdentityEditor({ teams }: { teams: TeamSummary[] }) {
-  const [selectedCode, setSelectedCode] = useState(teams[0]?.code ?? "");
+  const [selectedCode, setSelectedCode] = useAdminTeam(teams);
   const team = teams.find((item) => item.code === selectedCode) ?? teams[0];
-  useEffect(() => {
-    if (!teams.some((item) => item.code === selectedCode)) setSelectedCode(teams[0]?.code ?? "");
-  }, [selectedCode, teams]);
 
   return (
     <div className="team-identity-editor">
@@ -34,7 +34,7 @@ function IdentityForm({ team }: { team: TeamSummary }) {
   const [state, action, pending] = useActionState(saveTeamIdentity, initialState);
 
   return (
-    <form action={action} className="team-identity-card">
+    <form ref={preserveFormValues} action={action} className="team-identity-card">
       <input type="hidden" name="original_code" value={team.code} />
       <label><span>Sigla</span><input name="code" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={3} pattern="[A-Z]{3}" required /></label>
       <label><span>Nome squadra</span><input name="name" value={name} onChange={(event) => setName(event.target.value)} /></label>

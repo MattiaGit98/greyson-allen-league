@@ -96,7 +96,7 @@ export async function applyDpeOperation(formData: FormData) {
   if (response.error) fail(response.error.message);
   ["/squadre", "/giocatori", "/movimenti", "/admin", path, "/admin/impostazioni"]
     .forEach((route) => revalidatePath(route));
-  redirect(`${path}?updated=${encodeURIComponent(`${label} registrato per ${playerName}.`)}`);
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&updated=${encodeURIComponent(`${label} registrato per ${playerName}.`)}`);
 }
 
 function capSpaces(entries: RosterEntry[], teamCode: string, seasonName: string, phase: string, teamOptionsResolved: boolean) {

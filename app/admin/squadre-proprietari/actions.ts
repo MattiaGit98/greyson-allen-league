@@ -74,5 +74,5 @@ export async function saveTeamIdentity(
   if (response.error) return { error: response.error.message };
 
   revalidatePath("/", "layout");
-  redirect(`/admin/squadre-proprietari?updated=${encodeURIComponent("Squadra aggiornata.")}`);
+  redirect(`/admin/squadre-proprietari?team=${encodeURIComponent(code)}&updated=${encodeURIComponent("Squadra aggiornata.")}`);
 }

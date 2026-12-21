@@ -1,5 +1,6 @@
 "use client";
 
+import { preserveFormValues } from "../preserve-form-values";
 import { adminOperationError } from "@/lib/admin-operation-error";
 import { useActionState, useState } from "react";
 import {
@@ -94,7 +95,7 @@ function HistoryCategoryForm({
   }
 
   return (
-    <form action={action} className="content-editor-form competition-editor-form history-editor-form">
+    <form ref={preserveFormValues} action={action} className="content-editor-form competition-editor-form history-editor-form">
       <input type="hidden" name="category" value={category} />
       <input type="hidden" name="entries_json" value={JSON.stringify(entries)} />
       {aggregate ? (

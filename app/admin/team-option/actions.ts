@@ -109,7 +109,7 @@ export async function saveRookieContractDecisions(formData: FormData) {
   const response = await persistLeagueMovements(supabase, state, nextState, movements);
   if (response.error) fail(response.error.message);
   revalidateRookieContractPages();
-  redirect(`${path}?updated=${decisions.length}`);
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&updated=${decisions.length}`);
 }
 
 export async function recordPlayoffTeamOptionUses(formData: FormData) {
@@ -181,7 +181,7 @@ export async function recordPlayoffTeamOptionUses(formData: FormData) {
   const response = await persistLeagueMovements(supabase, state, nextState, movements);
   if (response.error) fail(response.error.message);
   revalidateRookieContractPages();
-  redirect(`${path}?playoff_updated=${playerNames.length}`);
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&playoff_updated=${playerNames.length}`);
 }
 
 function applyDecision(

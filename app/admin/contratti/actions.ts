@@ -107,7 +107,7 @@ export async function assignPostAuctionContracts(formData: FormData) {
   });
   if (response.error) fail(response.error.message);
   ["/admin", path, "/admin/impostazioni"].forEach((route) => revalidatePath(route));
-  redirect(`${path}?updated=${assignments.length}`);
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&updated=${assignments.length}`);
 }
 
 function parseAssignments(value: FormDataEntryValue | null): Assignment[] {

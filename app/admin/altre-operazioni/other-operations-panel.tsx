@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminTeam } from "@/app/admin/use-admin-team";
+
 import { useMemo, useState } from "react";
 import { applyDpeOperation } from "@/app/admin/dpe/actions";
 import { applyContractExtension } from "@/app/admin/estensioni/actions";
@@ -41,7 +43,7 @@ const groups: { key: Slot | "cut"; label: string; limit?: number }[] = [
 ];
 
 export function OtherOperationsPanel(props: AdminOperationContext) {
-  const [teamCode, setTeamCode] = useState(props.teams[0]?.code ?? "");
+  const [teamCode, setTeamCode] = useAdminTeam(props.teams);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const team = props.teams.find((item) => item.code === teamCode) ?? props.teams[0];
   const selectedPlayer = team?.players.find((player) => player.id === selectedPlayerId) ?? null;

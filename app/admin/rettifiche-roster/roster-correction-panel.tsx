@@ -1,5 +1,8 @@
 "use client";
 
+import { preserveFormValues } from "../preserve-form-values";
+import { useAdminTeam } from "@/app/admin/use-admin-team";
+
 import { useMemo, useState } from "react";
 import { CapForceControl } from "@/app/admin/cap-force-control";
 import { salaryCapWarningsForSpaces } from "@/lib/cap-override";
@@ -47,7 +50,7 @@ export function RosterCorrectionPanel({
   countTeamOptions: boolean;
   twoWaySlotLimit?: number;
 }) {
-  const [teamCode, setTeamCode] = useState(teams[0]?.code ?? "");
+  const [teamCode, setTeamCode] = useAdminTeam(teams);
   const [drafts, setDrafts] = useState<Record<number, Draft>>(() => Object.fromEntries(
     entries.map((entry) => [entry.sourceIndex, {
       cost: String(entry.cost),
@@ -92,7 +95,7 @@ export function RosterCorrectionPanel({
   if (!team) return <p className="notice error">Non ci sono squadre disponibili.</p>;
 
   return (
-    <form action={saveRosterCorrections} className="roster-correction-form">
+    <form ref={preserveFormValues} action={saveRosterCorrections} className="roster-correction-form">
       <input type="hidden" name="team_code" value={team.code} />
       <input type="hidden" name="corrections_json" value={JSON.stringify(preview.corrections)} />
       <input type="hidden" name="addition_json" value={JSON.stringify(preview.addition)} />

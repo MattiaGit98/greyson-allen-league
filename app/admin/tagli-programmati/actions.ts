@@ -75,7 +75,7 @@ export async function applyScheduledSeasonEndCut(formData: FormData) {
   if (response.error) fail(response.error.message);
   ["/", "/squadre", "/movimenti", "/admin", "/admin/movimenti", path, "/admin/impostazioni"]
     .forEach((route) => revalidatePath(route));
-  redirect(`${path}?updated=${encodeURIComponent(isSchedule
+  redirect(`${path}?team=${encodeURIComponent(teamCode)}&updated=${encodeURIComponent(isSchedule
     ? `Taglio programmato per ${playerName}.`
     : `Taglio programmato annullato per ${playerName}.`)}`);
 }

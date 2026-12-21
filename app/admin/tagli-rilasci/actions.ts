@@ -144,7 +144,7 @@ export async function applyRosterExitOperation(formData: FormData) {
   const response = await persistLeagueMovement(supabase, state, nextState, kind, capOverrideSummary(`${label}: ${playerName} (${teamCode}) · costo ${entry.cost}, contratto ${entry.contract}${releaseDetail}${buyoutDetail}${stretchDetail}`, capWarnings, false));
   if (response.error) operationError(returnPath, response.error.message);
   revalidateOperationPaths();
-  redirect(`${returnPath}?updated=${encodeURIComponent(`${label}: ${playerName}.${cutStretchYears === null ? "" : ` Stretch provision in ${cutStretchYears} anni.`}`)}`);
+  redirect(`${returnPath}?team=${encodeURIComponent(teamCode)}&updated=${encodeURIComponent(`${label}: ${playerName}.${cutStretchYears === null ? "" : ` Stretch provision in ${cutStretchYears} anni.`}`)}`);
 }
 
 export async function applyStretchProvision(formData: FormData) {
@@ -190,7 +190,7 @@ export async function applyStretchProvision(formData: FormData) {
   const response = await persistLeagueMovement(supabase, state, nextState, "stretch_provision", capOverrideSummary(`${playerName} (${teamCode}): stretch provision in ${installments} rate da ${stretch.installment} crediti; scadenza ${String(finalExpiry).slice(-2)}`, capWarnings, false));
   if (response.error) operationError(returnPath, response.error.message);
   revalidateOperationPaths();
-  redirect(`${returnPath}?updated=${encodeURIComponent(`Stretch provision applicata a ${playerName}: ${installments} rate da ${stretch.installment}.`)}`);
+  redirect(`${returnPath}?team=${encodeURIComponent(teamCode)}&updated=${encodeURIComponent(`Stretch provision applicata a ${playerName}: ${installments} rate da ${stretch.installment}.`)}`);
 }
 
 async function operationContext(returnPath: string) {
