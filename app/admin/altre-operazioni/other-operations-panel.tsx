@@ -66,7 +66,7 @@ export function OtherOperationsPanel(props: AdminOperationContext) {
               <section className="accordion-data-section other-operations-section" key={group.key}>
                 <p>{group.label}{group.limit ? ` (${rows.length}/${group.key === "two_way" ? getRosterSlotLimits(props).two_way : group.limit})` : group.key === "dpe" ? ` (${rows.length})` : ""}</p>
                 <div className="other-operations-table">
-                  <div className="other-operations-head"><span>Giocatore</span><span>{group.key === "cut" ? "S.P./B.O./E.A." : "Ruolo"}</span><span>Scadenza</span><span>Costo</span><span></span></div>
+                  <div className="other-operations-head"><span>Giocatore</span><span>{group.key === "cut" ? "S.P./E.A." : "Ruolo"}</span><span>Scadenza</span><span>Costo</span><span></span></div>
                   {rows.map((player) => {
                     const choices = availableOperations(player, team, props);
                     return (
@@ -115,10 +115,14 @@ function OperationDialog({ player, team, props, onClose }: { player: AdminRoster
   const [releaseReason, setReleaseReason] = useState<FreeReleaseReason | "">("");
   const oneCreditTeamOptionRelease = operation === "free_release"
     && freeReleaseReasonAvailability("one_credit_team_option", props.leagueMoment, player, props.seasonName).available;
-  const cutSelected = operation === "cut" && player.state === "active";
-  const cutStretchOptions = cutSelected ? contextualStretchYears(rosterEntryForPlayer(player), props.seasonEndYear) : [];
+  const [cutName, setCutName] = useState("");
+  const candidates = operation === "dpe_reintegrate" ? team.players.filter((p) =>
+    p.state === "active" && p.slot === "regular" && !isUnresolvedTeamOption(p, props.leagueMoment, props.seasonName)
+  ) : [];
+  const cutPlayer = operation === "cut" ? player : candidates.find((p) => p.name === cutName);
+  const cutStretchOptions = cutPlayer ? contextualStretchYears(rosterEntryForPlayer(cutPlayer), props.seasonEndYear) : [];
   const effectiveCutStretchYears = cutStretchYears !== null && cutStretchOptions.includes(cutStretchYears) ? cutStretchYears : null;
-  const preview = operationPreview(operation, player, team, props, installments, confirmed, roleMinimumConfirmed, releaseReason, effectiveCutStretchYears);
+  const preview = operationPreview(operation, player, team, props, installments, confirmed, roleMinimumConfirmed, releaseReason, effectiveCutStretchYears, cutPlayer);
   const formAction = operation === "extension"
     ? applyContractExtension
     : operation === "stretch"
@@ -150,7 +154,7 @@ function OperationDialog({ player, team, props, onClose }: { player: AdminRoster
       <div className="auction-modal-body">
         <div className="auction-modal-fields single-column">
           <Field label="Operazione">
-            <select value={operation} onChange={(event) => { setOperation(event.target.value as Operation); setConfirmed(false); setRoleMinimumConfirmed(false); setCutStretchYears(null); setReleaseReason(""); }}>
+            <select value={operation} onChange={(event) => { setOperation(event.target.value as Operation); setConfirmed(false); setRoleMinimumConfirmed(false); setCutName(""); setCutStretchYears(null); setReleaseReason(""); }}>
               {choices.map((choice) => <option value={choice.value} key={choice.value}>{choice.label}</option>)}
             </select>
           </Field>
@@ -187,7 +191,19 @@ function OperationDialog({ player, team, props, onClose }: { player: AdminRoster
               {dpeRequirementsConfirmation}
             </label>
           )}
-          {cutSelected && (
+          {operation === "dpe_reintegrate" && (
+            <Field label="Taglio contestuale">
+              <select name="reintegration_cut" value={cutPlayer?.name ?? ""} onChange={(event) => {
+                setCutName(event.target.value);
+                setCutStretchYears(null);
+                setRoleMinimumConfirmed(false);
+              }}>
+                <option value="">{preview.slotsBefore.regular >= 15 ? "Seleziona un giocatore" : "Nessun taglio"}</option>
+                {candidates.map((p) => <option key={p.name} value={p.name}>{p.name} · {p.role ?? "X"} · {p.cost}</option>)}
+              </select>
+            </Field>
+          )}
+          {cutPlayer && (
             <div className="standalone-cut-stretch">
               <label><input type="checkbox" checked={effectiveCutStretchYears !== null} disabled={!cutStretchOptions.length} onChange={(event) => setCutStretchYears(event.target.checked ? cutStretchOptions[0] ?? null : null)} />Stretch provision</label>
               <select aria-label="Durata stretch provision del taglio" value={effectiveCutStretchYears ?? cutStretchOptions[0] ?? 2} disabled={effectiveCutStretchYears === null} onChange={(event) => setCutStretchYears(Number(event.target.value) as 2 | 3)}>{(cutStretchOptions.length ? cutStretchOptions : [2, 3]).map((years) => <option value={years} key={years}>{years} anni</option>)}</select>
@@ -267,10 +283,11 @@ function operationPreview(
   roleMinimumConfirmed: boolean,
   releaseReason: FreeReleaseReason | "",
   cutStretchYears: 2 | 3 | null,
+  cutPlayer?: AdminRosterPlayer,
 ) {
   const spacesBefore: ThreeYearValues = [team.space, team.nextSpace, team.followingSpace];
   const charges = playerCharges(player, props);
-  const cutEntry = operation === "cut" ? applyContextualContractCut(rosterEntryForPlayer(player), props.seasonEndYear, props.leagueMoment, cutStretchYears) : null;
+  const cutEntry = cutPlayer ? applyContextualContractCut(rosterEntryForPlayer(cutPlayer), props.seasonEndYear, props.leagueMoment, cutStretchYears) : null;
   const buyoutTotalResidual = buyoutCost(charges, player.state === "cut");
   let spacesAfter: ThreeYearValues = [...spacesBefore];
   let installment: number | undefined;
@@ -299,6 +316,12 @@ function operationPreview(
     spacesAfter = [spacesBefore[0] + player.currentCapCost, spacesBefore[1], spacesBefore[2]];
   } else if (operation === "dpe_reintegrate") {
     spacesAfter = [spacesBefore[0] - player.currentCapCost, spacesBefore[1], spacesBefore[2]];
+    if (cutPlayer && cutEntry) {
+      spacesAfter = releaseCapSpaces({
+        kind: "cut", spacesBefore: spacesAfter, currentDpeExemption: false,
+        contractCharges: playerCharges(cutPlayer, props), cutContractCharges: entryCharges(cutEntry, props),
+      });
+    }
   }
 
   const slotsBefore = slotCounts(team);
@@ -316,7 +339,8 @@ function operationPreview(
   }
   if (operation === "dpe_reintegrate") {
     slotsAfter.dpe -= 1;
-    slotsAfter.regular += 1;
+    if (!cutPlayer) slotsAfter.regular += 1;
+    if (cutPlayer?.role) rolesAfter[cutPlayer.role] -= 1;
     if (player.role) rolesAfter[player.role] += 1;
   }
 

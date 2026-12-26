@@ -44,6 +44,55 @@ function setup(moment: LeagueMoment, target: Partial<RosterEntry> = {}, loggedIn
 beforeEach(() => vi.clearAllMocks());
 
 describe("controlli server delle operazioni DPE", () => {
+  it("reintegra a roster pieno con taglio e stretch in un solo movimento", async () => {
+    const state = setup("buyout_end", { cost: 100 });
+    state.rosterEntries.push(...state.rosterEntries.slice(0, 2).map((entry, index) => ({ ...entry, name: `Extra ${index}` })));
+    state.rosterEntries[0].cost = 200;
+    state.rosterEntries[1].cost = 830;
+    const data = form("dpe_reintegrate");
+    data.set("reintegration_cut", "Player 0");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/salary cap|team salary|1100/i);
+    expect(mocks.persist).not.toHaveBeenCalled();
+    data.set("cut_stretch_years", "2");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/updated=/);
+    expect(mocks.persist).toHaveBeenCalledOnce();
+    const [, before, after, kind, summary] = mocks.persist.mock.calls[0];
+    expect(kind).toBe("dpe_reintegrate");
+    expect(summary).toContain("taglio contestuale di Player 0 (stretch in 2 rate)");
+    expect(before.rosterEntries[0]).toMatchObject({ state: "active", cost: 200 });
+    expect(after.rosterEntries[0]).toMatchObject({ state: "cut", stretchProvisionApplied: true, cost: 100, contract: "28" });
+    expect(after.rosterEntries[13].slot).toBe("regular");
+  });
+
+  it("verifica i minimi dopo il taglio contestuale senza stretch", async () => {
+    setup("trade_deadline");
+    const data = form("dpe_reintegrate");
+    data.set("reintegration_cut", "Player 5");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/minimi di ruolo/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+    data.set("role_minimum_confirmed", "true");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/updated=/);
+    expect(mocks.persist.mock.calls[0][2].rosterEntries[5].state).toBe("cut");
+  });
+
+  it("respinge tagli fuori roster, stretch non valide e tagli durante l'esercizio", async () => {
+    const state = setup("trade_deadline");
+    state.rosterEntries[0].slot = "two_way";
+    state.rosterEntries[1].contract = "28";
+    const data = form("dpe_reintegrate");
+    data.set("reintegration_cut", "Player 0");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/roster regolare/);
+    data.set("reintegration_cut", "Player 1");
+    data.set("cut_stretch_years", "2");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/stretch provision/i);
+    data.delete("reintegration_cut");
+    await expect(applyDpeOperation(data)).rejects.toThrow(/stretch provision/i);
+    const activation = form("dpe_activate");
+    activation.set("reintegration_cut", "Player 1");
+    await expect(applyDpeOperation(activation)).rejects.toThrow(/solo al reintegro/);
+    expect(mocks.persist).not.toHaveBeenCalled();
+  });
+
   it("non consente di aggirare il blocco NO R. inviando direttamente il form", async () => {
     setup("trade_deadline", { dpeActivatedAfterDeadline: true });
     await expect(applyDpeOperation(form("dpe_reintegrate"))).rejects.toThrow(/dal Termine asta e prima della trade deadline/);

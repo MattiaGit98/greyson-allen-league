@@ -95,14 +95,12 @@ export function buildLeagueTransitionPreview(input: {
   }
 
   if (transition === "buyout_end") {
-    preview.closedPossibilities.push("Non sarà più possibile applicare il buyout.");
-    preview.newPossibilities.push("Resta disponibile l'estinzione anticipata dei contratti già tagliati fino alla Chiusura free agency.");
+    preview.closedPossibilities.push("Si chiudono buyout ed estinzione anticipata.");
   }
 
   if (transition === "free_agency_end") {
     if (getRosterSlotLimits(input.state).two_way < futureTwoWaySlotLimit) preview.automaticActions.push(`Gli slot Two-way utilizzabili passeranno a ${futureTwoWaySlotLimit} per squadra.`);
     preview.closedPossibilities.push("Si chiudono free agency e rilasci gratuiti.");
-    preview.closedPossibilities.push("Si chiude l'estinzione anticipata dei contratti già tagliati.");
     preview.closedPossibilities.push("Si chiudono l’esercizio della DPE e la possibilità di reintegro anticipato.");
     preview.newPossibilities.push("Dalla data di Inizio postseason si potrà segnalare l'utilizzo nei playoff delle T.O. in G-League.");
   }

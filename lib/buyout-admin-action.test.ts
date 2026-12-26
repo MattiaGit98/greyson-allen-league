@@ -104,8 +104,8 @@ describe("controlli server buyout", () => {
     expect(mocks.persist).not.toHaveBeenCalled();
   });
 
-  it.each([["trade_deadline", 859], ["trade_deadline", 860], ["buyout_end", 859], ["buyout_end", 860]] as const)("applica il limite di 1000 all'estinzione a %s, con altri costi %i", async (moment, otherCosts) => {
-    const state = setup(moment, { state: "cut" });
+  it.each([859, 860])("applica il limite di 1000 all'estinzione con altri costi %i", async (otherCosts) => {
+    const state = setup("trade_deadline", { state: "cut" });
     state.rosterEntries[0].cost = otherCosts - 12;
     if (otherCosts === 859) {
       await expect(applyRosterExitOperation(form(false, "early_termination"))).rejects.toThrow(/updated=.*Estinzione anticipata registrata/);
@@ -139,15 +139,7 @@ describe("controlli server buyout", () => {
     expect(mocks.persist).not.toHaveBeenCalled();
   });
 
-  it("consente solo l'estinzione dei tagliati dopo il Termine buyout", async () => {
-    setup("buyout_end", { state: "cut" });
-    await expect(applyRosterExitOperation(form())).rejects.toThrow(/finestra dei buyout/);
-    expect(mocks.persist).not.toHaveBeenCalled();
-    await expect(applyRosterExitOperation(form(false, "early_termination"))).rejects.toThrow(/updated=.*Estinzione anticipata registrata/);
-    expect(mocks.persist).toHaveBeenCalledOnce();
-  });
-
-  it.each(["offseason_start", "auction_start", "auction_completed", "contract_delivery", "free_agency_end", "free_agency_reopening"] as const)("rifiuta l'estinzione fuori finestra a %s", async (moment) => {
+  it.each(["offseason_start", "auction_start", "auction_completed", "contract_delivery", "buyout_end", "free_agency_end", "free_agency_reopening"] as const)("rifiuta l'estinzione fuori finestra a %s", async (moment) => {
     setup(moment, { state: "cut" });
     await expect(applyRosterExitOperation(form(false, "early_termination"))).rejects.toThrow(/finestra dell'estinzione anticipata non è aperta/);
     expect(mocks.persist).not.toHaveBeenCalled();
@@ -160,13 +152,13 @@ describe("controlli server buyout", () => {
   });
 
   it.each(["27", "PENDING", "27 + T.O.", "27 + R.E."])("rifiuta l'estinzione del contratto %s", async (contract) => {
-    setup("buyout_end", { state: "cut", contract });
+    setup("trade_deadline", { state: "cut", contract });
     await expect(applyRosterExitOperation(form(false, "early_termination"))).rejects.toThrow(/più di una stagione/);
     expect(mocks.persist).not.toHaveBeenCalled();
   });
 
   it("impedisce la stretch dopo l'estinzione anticipata", async () => {
-    setup("buyout_end", { state: "cut" });
+    setup("trade_deadline", { state: "cut" });
     await expect(applyRosterExitOperation(form(false, "early_termination"))).rejects.toThrow(/updated=/);
     mocks.load.mockResolvedValue(mocks.persist.mock.calls[0][2]);
     const data = form();

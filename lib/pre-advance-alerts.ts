@@ -256,11 +256,11 @@ export function buildPreAdvanceChecklist(input: {
     add({
       id: "buyout-window-closing",
       tone: "info",
-      title: "Sta per terminare la finestra dei buyout",
-      message: "Dopo il prossimo avanzamento non sarà più possibile applicare nuovi buyout. L'estinzione anticipata dei contratti già tagliati resta disponibile fino alla Chiusura free agency.",
-      article: "Art. 10(e); Art. 9(c)",
+      title: "Si chiude la finestra per buyout ed estinzione anticipata",
+      message: "Dopo il prossimo avanzamento non sarà più possibile applicare il buyout ai giocatori attivi né l'estinzione anticipata ai contratti già tagliati.",
+      article: "Art. 10(e,f); Art. 9(c)",
       href: "/admin/altre-operazioni",
-      actionLabel: "Controlla i buyout",
+      actionLabel: "Controlla le operazioni",
     });
   }
 
@@ -270,8 +270,8 @@ export function buildPreAdvanceChecklist(input: {
       id: "free-agency-closures",
       tone: "info",
       title: "Stanno per chiudersi free agency e operazioni collegate",
-      message: "Termineranno free agency, rilasci gratuiti, estinzione anticipata, esercizio e reintegro anticipato della DPE.",
-      article: "Art. 5(a); Art. 10(b,f); Art. 12(a,d)",
+      message: "Termineranno free agency, rilasci gratuiti, esercizio e reintegro anticipato della DPE.",
+      article: "Art. 5(a); Art. 10(b); Art. 12(a,d)",
       href: "/admin/free-agent",
       actionLabel: "Controlla la free agency",
     });

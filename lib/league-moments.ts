@@ -76,6 +76,8 @@ export function tradesAreSuspendedForAuction(moment: LeagueMoment) {
   return hasReachedMoment(moment, "auction_start") && !hasReachedMoment(moment, "auction_completed");
 }
 
+const buyoutWindow = (moment: LeagueMoment) => hasReachedMoment(moment, "trade_deadline") && !hasReachedMoment(moment, "buyout_end");
+
 export const operationWindows = {
   teamOption: (moment: LeagueMoment) => moment === "offseason_start",
   draft: (moment: LeagueMoment) => hasReachedMoment(moment, "team_option_deadline") && !hasReachedMoment(moment, "auction_start"),
@@ -90,8 +92,8 @@ export const operationWindows = {
     && !hasReachedMoment(moment, "trade_deadline")
   ),
   extensions: (moment: LeagueMoment) => !hasReachedMoment(moment, "auction_start"),
-  buyout: (moment: LeagueMoment) => hasReachedMoment(moment, "trade_deadline") && !hasReachedMoment(moment, "buyout_end"),
-  earlyTermination: (moment: LeagueMoment) => hasReachedMoment(moment, "trade_deadline") && !hasReachedMoment(moment, "free_agency_end"),
+  buyout: buyoutWindow,
+  earlyTermination: buyoutWindow,
   freeRelease: (moment: LeagueMoment) => !hasReachedMoment(moment, "free_agency_end"),
   dpeActivation: (moment: LeagueMoment) => (
     (!hasReachedMoment(moment, "auction_start") || hasReachedMoment(moment, "auction_completed"))

@@ -20,6 +20,11 @@ export async function applyDpeOperation(formData: FormData) {
   const teamCode = String(formData.get("team_code") ?? "").trim().toUpperCase();
   const playerName = String(formData.get("player_name") ?? "").trim();
   const operation = String(formData.get("dpe_operation") ?? "");
+  const cutName = String(formData.get("reintegration_cut") ?? "").trim();
+  const years = String(formData.get("cut_stretch_years") ?? "");
+  if (operation !== "dpe_reintegrate" && cutName) fail("Taglio consentito solo al reintegro.");
+  if (years && (!cutName || !["2", "3"].includes(years))) fail("Stretch provision non valida.");
+  const stretchYears = years === "2" ? 2 : years === "3" ? 3 : null;
   const confirmed = formData.get("requirements_confirmed") === "true";
   const roleMinimumConfirmed = formData.get("role_minimum_confirmed") === "true";
   if (formData.get("dpe_cut_confirmed") === "true" || formData.get("dpe_cut_player_name") || formData.get("dpe_stretch_years")) {
@@ -53,19 +58,19 @@ export async function applyDpeOperation(formData: FormData) {
   if (isUnresolvedTeamOption(entry, leagueMoment, season.data.name)) {
     fail("Un contratto da rookie ancora da risolvere può essere gestito soltanto nel pannello Contratti da rookie.");
   }
-  const teamActive = state.rosterEntries.filter((item) => item.teamCode === teamCode && item.state === "active");
   if (operation === "dpe_activate") {
     if (entry.slot === "dpe") fail("Il giocatore è già nella DPE.");
   } else {
     if (entry.slot !== "dpe") fail("Il giocatore non è nella DPE.");
-    if (teamActive.filter((item) => item.slot === "regular").length >= 15) fail("Per il reintegro serve uno slot roster libero.");
   }
 
   const seasonName = season.data.name;
   let rosterEntries: RosterEntry[];
   try {
     const input = { rosterEntries: state.rosterEntries, teamCode, playerName, seasonName, leagueMoment };
-    rosterEntries = operation === "dpe_activate" ? applyDpeActivation(input) : applyEarlyDpeReintegration(input);
+    rosterEntries = operation === "dpe_activate" ? applyDpeActivation(input) : applyEarlyDpeReintegration({
+      ...input, cut: cutName ? { name: cutName, stretchYears } : undefined,
+    });
   } catch (error) {
     fail(error instanceof Error ? error.message : "Operazione DPE non valida.");
   }
@@ -92,7 +97,8 @@ export async function applyDpeOperation(formData: FormData) {
   const label = operation === "dpe_activate" ? "Esercizio DPE" : "Reintegro anticipato dalla DPE";
   const sourceSlot = entry.slot === "two_way" ? "Two-way" : entry.slot === "g_league" ? "G-League" : "Roster";
   const slotDetail = operation === "dpe_activate" ? `${sourceSlot} → DPE` : "DPE → Roster";
-  const response = await persistLeagueMovement(supabase, state, nextState, operation, `${playerName}: ${label.toLocaleLowerCase("it-IT")} per ${teamCode}; ${slotDetail}`);
+  const cutDetail = cutName ? `; taglio contestuale di ${cutName}${stretchYears ? ` (stretch in ${stretchYears} rate)` : ""}` : "";
+  const response = await persistLeagueMovement(supabase, state, nextState, operation, `${playerName}: ${label.toLocaleLowerCase("it-IT")} per ${teamCode}${cutDetail}; ${slotDetail}`);
   if (response.error) fail(response.error.message);
   ["/squadre", "/giocatori", "/movimenti", "/admin", path, "/admin/impostazioni"]
     .forEach((route) => revalidatePath(route));

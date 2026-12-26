@@ -27,10 +27,10 @@ describe("avvisi aggiornati su buyout e free agent", () => {
   it("annuncia separatamente le due chiusure senza riaprirle nella seconda free agency", () => {
     const input = { seasonName: "2026/27", state: emptyLeagueState() };
     const buyout = buildLeagueTransitionPreview({ ...input, currentMoment: "trade_deadline" });
-    expect(buyout.closedPossibilities).toContain("Non sarà più possibile applicare il buyout.");
-    expect(buyout.newPossibilities.join(" ")).toContain("Resta disponibile l'estinzione anticipata");
+    expect(buyout.closedPossibilities).toContain("Si chiudono buyout ed estinzione anticipata.");
+    expect(buyout.newPossibilities.join(" ")).not.toMatch(/estinzione/i);
     const closing = buildLeagueTransitionPreview({ ...input, currentMoment: "buyout_end" });
-    expect(closing.closedPossibilities).toContain("Si chiude l'estinzione anticipata dei contratti già tagliati.");
+    expect(closing.closedPossibilities.join(" ")).not.toMatch(/estinzione/i);
     const reopening = buildLeagueTransitionPreview({ ...input, currentMoment: "free_agency_end" });
     expect(reopening.newPossibilities.join(" ")).not.toMatch(/buyout|estinzione/i);
   });

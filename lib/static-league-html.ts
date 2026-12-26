@@ -95,7 +95,7 @@ function renderTeams(input: StaticLeagueHtmlInput) {
 }
 
 function renderRosterGroup(title: string, entries: RosterEntry[], cutPlayers = false) {
-  return `<h3>${e(title)}</h3>${table(["Giocatore", cutPlayers ? "S.P./B.O./E.A." : "Ruolo", "Scadenza", "Costo"], entries.map((entry) => [
+  return `<h3>${e(title)}</h3>${table(["Giocatore", cutPlayers ? "S.P./E.A." : "Ruolo", "Scadenza", "Costo"], entries.map((entry) => [
     entry.name + (shouldShowDpeNoReintegrationBadge(entry) ? " · NO R." : ""),
     cutPlayers ? (entry.stretchProvisionApplied || entry.buyoutApplied ? "X" : "—") : entry.role ?? "X",
     entry.contract || "—",
