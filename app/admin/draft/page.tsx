@@ -1,6 +1,6 @@
 import { adminOperationError } from "@/lib/admin-operation-error";
 import { compareDraftPicks } from "@/lib/draft-rules";
-import { draftTeamSlotCounts } from "@/lib/draft-assignment";
+import { draftedPlayerNames, draftTeamSlotCounts } from "@/lib/draft-assignment";
 import { nextDraftYear } from "@/lib/draft-positions";
 import { loadHistoryCompetitionState } from "@/lib/history-competition-store";
 import { loadEditableLeagueState } from "@/lib/league-state";
@@ -62,9 +62,7 @@ export default async function DraftAdminPage({
     .filter((pick) => orderFinalized && (draftYear === null || pick.year === draftYear))
     .sort(compareDraftPicks);
 
-  const draftedPlayers = new Set(history.competitions.Draft.flatMap((entry) => (
-    entry.content.kind === "draft" ? entry.content.rows.map((row) => normalizeName(row.player)) : []
-  )));
+  const draftedPlayers = draftedPlayerNames(history.competitions.Draft);
   const players = leagueState.playerList.filter((player) => {
     const name = normalizeName(player.name);
     return player.rookie && !ownedPlayers.has(name) && !qualifyingPlayers.has(name) && !draftedPlayers.has(name);
@@ -90,5 +88,5 @@ export default async function DraftAdminPage({
 }
 
 function normalizeName(value: string) {
-  return value.trim().toLocaleLowerCase("it-IT");
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("it-IT");
 }

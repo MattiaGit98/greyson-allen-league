@@ -34,13 +34,6 @@ export function entriesForDpeAdjustedCap<T extends Pick<RosterEntry, "state" | "
   ));
 }
 
-export function inheritedDpeSeasons(entries: RosterEntry[], playerName: string) {
-  const normalizedName = playerName.trim().replace(/\s+/g, " ").toLocaleLowerCase("it-IT");
-  return [...new Set(entries
-    .filter((entry) => entry.name.trim().replace(/\s+/g, " ").toLocaleLowerCase("it-IT") === normalizedName)
-    .flatMap((entry) => entry.dpeAppliedSeasons ?? []))];
-}
-
 export function shouldShowDpeBadge(entry: Pick<RosterEntry, "state" | "dpeSeasonEndReintegratedSeasons">, seasonName: string, leagueMoment: LeagueMoment) {
   if (entry.state !== "active") return false;
   return !hasReachedMoment(leagueMoment, "auction_start")

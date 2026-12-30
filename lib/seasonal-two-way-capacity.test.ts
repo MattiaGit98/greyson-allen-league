@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { RosterEntry } from "./league-types";
 import { emptyLeagueState, normalizeState } from "./league-state";
 import { getRosterSlotLimits, findTeamSlotOverflows } from "./roster-slot-limits";
 import { calculateLeagueAdvance } from "./league-advance";
-import { applyFreeAgencyEnd, buildLeagueTransitionPreview } from "./league-transition";
+import { buildLeagueTransitionPreview } from "./league-transition";
 import { roleMinimumRecoverySlotError } from "./role-minimums";
 import { resolveContextualSlots } from "./contextual-slot-resolution";
 import { evaluateFreeAgentSigning } from "./rules/free-agent";
@@ -28,34 +27,22 @@ function entry(index: number, slot: RosterEntry["slot"] = "two_way"): RosterEntr
   return { name: `Player ${index}`, cost: 1, contract: "30 + T.O.", state: "active", slot, teamCode: "AAA", role: "G" };
 }
 
-describe("capacità Two-way stagionale senza dipendenze dall'annata", () => {
-  it("mantiene due slot per gli stati precedenti e conserva il limite esplicito senza inventare giocatori", () => {
-    expect(getRosterSlotLimits(normalizeState(fixture())).two_way).toBe(2);
+describe("capacità ordinaria Two-way", () => {
+  it("usa tre slot di default e conserva la capacità esplicita dei vecchi backup", () => {
+    expect(getRosterSlotLimits(normalizeState(fixture())).two_way).toBe(3);
     expect(getRosterSlotLimits(normalizeState(fixture(2))).two_way).toBe(2);
     expect(getRosterSlotLimits(normalizeState(fixture(3))).two_way).toBe(3);
     expect(normalizeState(fixture(3)).rosterEntries).toEqual([]);
     expect(() => normalizeState(fixture(4))).toThrow(/Two-way non valido/);
   });
 
-  it.each(["2029/30", "2034/35"])("attiva tre slot alla Chiusura free agency di %s e li mantiene nelle annate successive", (seasonName) => {
-    const initial = fixture(2);
-    const after = applyFreeAgencyEnd(initial);
-    expect(getRosterSlotLimits(after).two_way).toBe(3);
-    expect(initial.twoWaySlotLimit).toBe(2);
-    expect(after).toEqual({ ...initial, twoWaySlotLimit: 3 });
-    const first = calculateLeagueAdvance({ ...after, seasonName });
-    const second = calculateLeagueAdvance({ ...after, ...first, seasonName: first.nextSeasonName });
-    expect(getRosterSlotLimits({ ...after, ...first, ...second }).two_way).toBe(3);
-    const preview = buildLeagueTransitionPreview({ state: initial, currentMoment: "buyout_end", seasonName });
-    expect(preview.automaticActions).toContain("Gli slot Two-way utilizzabili passeranno a 3 per squadra.");
-    expect(buildLeagueTransitionPreview({ state: initial, currentMoment: "trade_deadline", seasonName }).automaticActions.join(" ")).not.toContain("Two-way");
-    expect(buildLeagueTransitionPreview({ state: after, currentMoment: "buyout_end", seasonName }).automaticActions.join(" ")).not.toContain("Two-way");
-    expect(buildLeagueTransitionPreview({ state: after, currentMoment: "free_agency_reopening", seasonName }).automaticActions.join(" ")).not.toContain("Two-way");
-    const action = readFileSync("app/admin/impostazioni/actions.ts", "utf8");
-    expect(action).toContain('if (transition === "free_agency_end") nextState = applyFreeAgencyEnd(nextState);');
-    expect(action).toContain("next_state_payload: nextState");
-    expect(action).not.toContain("twoWaySlotLimit: advance.twoWaySlotLimit");
-    expect(action.slice(action.indexOf("async function performLeagueSeasonAdvance("))).not.toContain("twoWaySlotLimit:");
+  it.each(["2029/30", "2034/35"])("mantiene tre slot senza attivazioni alla Chiusura free agency di %s", (seasonName) => {
+    const state = fixture();
+    const first = calculateLeagueAdvance({ ...state, seasonName });
+    const second = calculateLeagueAdvance({ ...state, ...first, seasonName: first.nextSeasonName });
+    expect(getRosterSlotLimits({ ...state, ...first, ...second }).two_way).toBe(3);
+    const preview = buildLeagueTransitionPreview({ state, currentMoment: "buyout_end", seasonName });
+    expect(preview.automaticActions.join(" ")).not.toContain("Two-way");
   });
 
   it.each([undefined, 2, 3])("Fine stagione conserva il limite esistente (%s) senza attivare slot", (twoWaySlotLimit) => {
@@ -66,14 +53,7 @@ describe("capacità Two-way stagionale senza dipendenze dall'annata", () => {
     expect(buildLeagueTransitionPreview({ state, currentMoment: "free_agency_reopening", seasonName: "2029/30" }).automaticActions.join(" ")).not.toContain("Two-way");
   });
 
-  it("la chiusura attiva anche gli stati precedenti ed è ripetibile senza cambiare i dati", () => {
-    const legacy = fixture();
-    const activated = applyFreeAgencyEnd(legacy);
-    expect(activated).toEqual({ ...legacy, twoWaySlotLimit: 3 });
-    expect(applyFreeAgencyEnd(activated)).toEqual(activated);
-  });
-
-  it("il terzo posto non è utilizzabile prima del cambio, il quarto resta sempre vietato", () => {
+  it("consente tre posti salvo limite storico esplicito, il quarto resta sempre vietato", () => {
     const three = [entry(1), entry(2), entry(3)];
     expect(findTeamSlotOverflows(three, "AAA", fixture(2))[0]).toMatchObject({ slot: "two_way", limit: 2 });
     expect(findTeamSlotOverflows(three, "AAA", fixture(3))).toEqual([]);
@@ -105,7 +85,7 @@ describe("capacità Two-way stagionale senza dipendenze dall'annata", () => {
     expect(resolveContextualSlots({ ...input, twoWaySlotLimit: 3, counts: { ...input.counts, two_way: 3 } }).complete).toBe(false);
   });
 
-  it("il terzo posto non può colmare una carenza di ruolo prima della sua attivazione", () => {
+  it("il terzo posto libero può colmare una carenza di ruolo", () => {
     const shortage = { G: 1, A: 0, C: 0, total: 1 };
     const full = { regular: 15, twoWay: 2 };
     expect(roleMinimumRecoverySlotError(shortage, full, fixture(2))).not.toBeNull();

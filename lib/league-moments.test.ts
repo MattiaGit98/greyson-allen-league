@@ -32,8 +32,6 @@ describe("momenti della lega", () => {
     expect(operationWindows.extensions("free_agency_reopening")).toBe(false);
     expect(operationWindows.dpeActivation("free_agency_reopening")).toBe(false);
     expect(operationWindows.dpeReintegration("free_agency_reopening")).toBe(false);
-    expect(operationWindows.freeRelease("offseason_start")).toBe(true);
-    expect(operationWindows.freeRelease("free_agency_end")).toBe(false);
     expect(operationWindows.buyout("offseason_start")).toBe(false);
     expect(operationWindows.buyout("team_option_deadline")).toBe(false);
     expect(operationWindows.buyout("auction_start")).toBe(false);

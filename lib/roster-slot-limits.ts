@@ -1,18 +1,17 @@
 import type { RosterEntry } from "./league-types";
 
 export type SlotCapacityConfig = { twoWaySlotLimit?: number };
-export const futureTwoWaySlotLimit = 3;
 
 export const rosterSlotLimits = {
   regular: 15,
-  two_way: 2,
+  two_way: 3,
   g_league: 3,
   dpe: Number.POSITIVE_INFINITY,
 } as const;
 
-/** I backup precedenti alla configurazione esplicita avevano due slot Two-way. */
+/** Il valore 2 è ammesso solo per compatibilità con gli stati storici. */
 export function getRosterSlotLimits(config: SlotCapacityConfig = {}) {
-  const twoWay = config.twoWaySlotLimit === undefined ? 2 : config.twoWaySlotLimit;
+  const twoWay = config.twoWaySlotLimit === undefined ? rosterSlotLimits.two_way : config.twoWaySlotLimit;
   if (twoWay !== 2 && twoWay !== 3) throw new Error("Limite degli slot Two-way non valido.");
   return { ...rosterSlotLimits, two_way: twoWay };
 }

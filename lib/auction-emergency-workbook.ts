@@ -4,6 +4,7 @@ import type { PlayerListEntry, RosterEntry } from "./league-types";
 import { buildPublicPlayerListRows } from "./public-player-list";
 import { calculateCapSpace } from "./season-time";
 import { getRosterSlotLimits } from "./roster-slot-limits";
+import { entriesForDpeAdjustedCap } from "./dpe-rules";
 
 type Input = {
   state: EditableLeagueState;
@@ -30,7 +31,7 @@ export function buildAuctionEmergencyWorkbook({ state, seasonName, exportedAt, c
   for (const team of state.teams) {
     const teamEntries = state.rosterEntries.filter((entry) => entry.teamCode === team.code);
     const capSpace = calculateCapSpace({
-      entries: teamEntries,
+      entries: entriesForDpeAdjustedCap(teamEntries, 0),
       seasonName,
       optionSeasonName: seasonName,
       countTeamOptions,

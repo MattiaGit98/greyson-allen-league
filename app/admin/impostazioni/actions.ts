@@ -16,7 +16,7 @@ import {
   tradeDeadlineHasPassed,
 } from "@/lib/league-moments";
 import { loadEditableLeagueState, type EditableLeagueState } from "@/lib/league-state";
-import { applyFreeAgencyEnd, applyTeamOptionDeadline, buildLeagueTransitionPreview, closeCurrentSeasonExtensionWindow } from "@/lib/league-transition";
+import { applyTeamOptionDeadline, buildLeagueTransitionPreview, closeCurrentSeasonExtensionWindow } from "@/lib/league-transition";
 import { historyConfirmationForTransition } from "@/lib/phase-history-confirmation";
 import { resolveWinningRoster } from "@/lib/winning-roster";
 import type { HistoryWinningRosterContent } from "@/lib/history-competitions";
@@ -134,7 +134,6 @@ export async function advanceLeaguePhaseStep(formData: FormData) {
     }
   }
   if (transition === "auction_start") nextState = closeCurrentSeasonExtensionWindow(nextState, season.name);
-  if (transition === "free_agency_end") nextState = applyFreeAgencyEnd(nextState);
   if (transition === "auction_completed" && state.qualifyingOfferRights.length) {
     nextState = { ...nextState, qualifyingOfferRights: [] };
   }

@@ -94,7 +94,7 @@ describe("roleMinimumShortage", () => {
   });
 
   it("reports when roster and two-way slots cannot cover every missing role", () => {
-    expect(roleMinimumRecoverySlotError({ G: 1, A: 1, C: 0, total: 2 }, { regular: 15, twoWay: 1 })).toMatch(/Servono 2 slot/);
-    expect(roleMinimumRecoverySlotError({ G: 1, A: 0, C: 0, total: 1 }, { regular: 15, twoWay: 1 })).toBeNull();
+    expect(roleMinimumRecoverySlotError({ G: 1, A: 1, C: 0, total: 2 }, { regular: 15, twoWay: 2 })).toMatch(/Servono 2 slot/);
+    expect(roleMinimumRecoverySlotError({ G: 1, A: 0, C: 0, total: 1 }, { regular: 15, twoWay: 2 })).toBeNull();
   });
 });

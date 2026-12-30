@@ -429,8 +429,9 @@ export async function registerTrade(formData: FormData) {
     const activeEntries = teamEntries.filter((entry) => entry.state === "active");
     return {
       code: teamCode,
+      provisionalSigningCost: provisionalSignAndTrade?.signerTeamCode === teamCode ? provisionalSignAndTrade.signingEntry.cost : 0,
       currentCost: 1000 - calculateCapSpace({
-        entries: teamEntries.filter((entry) => entry.state !== "active" || entry.slot !== "dpe"),
+        entries: originalState.rosterEntries.filter((entry) => entry.teamCode === teamCode && (entry.state !== "active" || entry.slot !== "dpe")),
         seasonName: season.name,
         optionSeasonName: season.name,
         countTeamOptions,
@@ -499,7 +500,7 @@ export async function registerTrade(formData: FormData) {
     stretches: resolvedStretches.changes,
   }));
   const actualCapWarningsByTeam = new Map(participantCodes.map((teamCode) => {
-    const before = teamCapSpaces(state.rosterEntries, teamCode);
+    const before = teamCapSpaces(originalState.rosterEntries, teamCode);
     const after = teamCapSpaces(nextState.rosterEntries, teamCode);
     return [teamCode, salaryCapWarningsForSpaces({
       before,

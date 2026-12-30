@@ -51,7 +51,7 @@ describe("avvisi prima dell’avanzamento della lega", () => {
     expect(alert?.message).toContain("La DPE resta esercitabile");
     expect(alert?.message).toContain("reintegro anticipato delle sole DPE esercitate dal Termine asta e prima della trade deadline");
     expect(alert?.message).not.toContain("senza Q.O.");
-    expect(alert?.article).toBe("Art. 12(a); Art. 13(a)");
+    expect(alert?.article).toBe("Art. 12(a,d); Art. 13(a)");
   });
 
   it("annuncia esercizio e reintegro DPE in chiusura solo alla fine della prima free agency", () => {
@@ -70,6 +70,13 @@ describe("avvisi prima dell’avanzamento della lega", () => {
       state: state([rosterEntry("Team option da 1", { contract: "27 + T.O." })]) });
     expect(result.alerts.find((alert) => alert.id === "one-credit-options-guarantee")?.article).toBe("Art. 10(d)");
   });
+  it.each(["offseason_start", "team_option_deadline", "auction_start"] as const)("esclude le DPE solo dal cap corrente a %s", (currentMoment) => {
+    const result = buildPreAdvanceChecklist({ currentMoment, seasonName: "2026/27",
+      state: state([rosterEntry("Attivo", { cost: 990 }), rosterEntry("In DPE", { cost: 20, slot: "dpe" })]) });
+    expect(result.alerts.some(a => ["strict-offseason-cap", "draft-window-cap"].includes(a.id))).toBe(false);
+    expect(result.alerts.find(a => a.id === "future-cap-overflow")).toMatchObject({ tone: "blocker", article: "Art. 9(e)" });
+  });
+
   it("blocca l'avanzamento se il team salary di una stagione futura supera 1000", () => {
     const input = {
       currentMoment: "contract_delivery",

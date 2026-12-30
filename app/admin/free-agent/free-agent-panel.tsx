@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { automaticFreeAgentContract, evaluateFreeAgentSigning } from "@/lib/rules/free-agent";
 import { countRosterRoles, roleMinimumDeficits } from "@/lib/rules/roster";
+import { getRosterSlotLimits } from "@/lib/roster-slot-limits";
 import { signFreeAgent } from "./actions";
 import { CapBlocker } from "@/app/admin/cap-force-control";
 import { isCapIssueCode } from "@/lib/cap-override";
@@ -64,7 +65,7 @@ export function FreeAgentPanel({
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [outsideListOpen, setOutsideListOpen] = useState(false);
   const freeAgencyOpen = phase === "regular_season";
-  const canSign = freeAgencyOpen && listPublished;
+  const canSign = (freeAgencyOpen || enforceRoleMinimums) && listPublished;
   const unavailableReason = !freeAgencyOpen ? "Free agency chiusa" : !listPublished ? "Listone ufficiale non pubblicato" : undefined;
   const freeAgents = useMemo(() => players.filter((player) => (
     !player.rosterTeamCode
@@ -235,6 +236,8 @@ function FreeAgentDialog({
   const preview = evaluateFreeAgentSigning({
     twoWaySlotLimit: team?.twoWaySlotLimit,
     phase,
+    roleMinimumReplacement,
+    fromList: Boolean(player) && !outsideList,
     enforceRoleMinimums,
     freeAgentThousandLimitApplies,
     currentCost: team?.currentCost ?? 0,
@@ -257,17 +260,12 @@ function FreeAgentDialog({
   });
   const slotBefore = destination === "regular" ? slots.regular : slots.twoWay;
   const slotAfter = destination === "regular" ? preview.calculated.slotsAfter.regular : preview.calculated.slotsAfter.twoWay;
-  const slotLimit = destination === "regular" ? 15 : 2;
+  const slotLimit = getRosterSlotLimits(team ?? {})[destination];
   const capWarnings = preview.warnings.filter((warning) => isCapIssueCode(warning.code));
   const otherWarnings = preview.warnings.filter((warning) => !isCapIssueCode(warning.code));
   const roleMinimumConfirmationRequired = otherWarnings.some((warning) => warning.code.startsWith("ROLE_"));
-  const roleMinimumShortageBefore = roleMinimumDeficits(roles);
   const roleMinimumShortageAfter = roleMinimumDeficits(preview.calculated.rolesAfter);
-  const roleMinimumReplacementAvailable = enforceRoleMinimums
-    && price === 1
-    && Boolean(player)
-    && Boolean(selectedRole)
-    && roleMinimumShortageBefore[selectedRole as "G" | "A" | "C"] > 0;
+  const roleMinimumReplacementAvailable = preview.calculated.replacementAvailable;
   const blockingCapWarnings = roleMinimumReplacement && roleMinimumReplacementAvailable ? [] : capWarnings;
   const contract = automaticFreeAgentContract(seasonName, roleMinimumReplacement) ?? "—";
   const roleMinimumSlotError = roleMinimumConfirmationRequired
@@ -372,7 +370,8 @@ function FreeAgentDialog({
             Confermo che assegnerò in seguito i free agent casuali da 1 credito necessari per ripristinare i ruoli.
           </label>
         )}
-        {preview.errors.filter((error) => canSign || error.code !== "FREE_AGENCY_CLOSED").map((error) => <p className="validation error" key={error.code}>{error.message}</p>)}
+        {canSign && phase === "closed" && !roleMinimumReplacement && <p className="validation error">Free agency chiusa. Seleziona un giocatore del listone da 1 credito nel ruolo mancante e spunta l’assegnazione per carenza di ruolo.</p>}
+        {preview.errors.filter((error) => error.code !== "FREE_AGENCY_CLOSED").map((error) => <p className="validation error" key={error.code}>{error.message}</p>)}
         {signAndTradeOpen && slotResolution.steps.length > 0 && signAndTradeErrors.length === 0 && (
           <p className="validation warning">Per Firma e scambia questa sequenza non viene applicata: gli slot devono risultare regolari alla fine dello scambio.</p>
         )}

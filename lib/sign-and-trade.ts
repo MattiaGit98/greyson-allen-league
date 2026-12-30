@@ -5,7 +5,6 @@ import type { EditableLeagueState } from "./league-state";
 import { operationWindows, tradesAreSuspendedForAuction, type LeagueMoment } from "./league-moments";
 import { automaticFreeAgentContract } from "./rules/free-agent";
 import { tradePlayerId } from "./trade-state";
-import { inheritedDpeSeasons } from "./dpe-rules";
 import { orderPlayerListByRole } from "./player-list-order";
 
 export type SignAndTradeRequest = {
@@ -89,7 +88,6 @@ export function buildSignAndTradeProvisional(input: {
   if (qualifyingOffer) throw new Error("Il giocatore è coperto da una qualifying offer e non è un free agent.");
   const contract = automaticFreeAgentContract(input.seasonName);
   if (!contract) throw new Error("Annata non valida.");
-  const dpeAppliedSeasons = inheritedDpeSeasons(state.rosterEntries, player.name);
   const signingEntry: RosterEntry = {
     name: player.name,
     role: player.role === "X" ? undefined : player.role,
@@ -102,7 +100,6 @@ export function buildSignAndTradeProvisional(input: {
     buyoutApplied: false,
     freeAgentSignedSeason: input.seasonName,
     contractStartSeason: input.seasonName,
-    ...(dpeAppliedSeasons.length ? { dpeAppliedSeasons } : {}),
   };
   return {
     state: {

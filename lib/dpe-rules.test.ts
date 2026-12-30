@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RosterEntry } from "./league-types";
-import { canReintegrateDpe, dpeRequirementsConfirmation, entriesForDpeAdjustedCap, inheritedDpeSeasons, shouldShowDpeBadge, shouldShowDpeNoReintegrationBadge } from "./dpe-rules";
+import { canReintegrateDpe, dpeRequirementsConfirmation, entriesForDpeAdjustedCap, shouldShowDpeBadge, shouldShowDpeNoReintegrationBadge } from "./dpe-rules";
 import { calculateCapSpace } from "./season-time";
 
 const disabledPlayer: RosterEntry = {
@@ -49,15 +49,6 @@ describe("impatto della disabled player exception", () => {
     expect(dpeRequirementsConfirmation).toContain("25 partite NBA");
     expect(dpeRequirementsConfirmation).not.toContain("20 partite");
   });
-  it("conserva le annate DPE quando lo stesso giocatore viene rifirmato", () => {
-    const entries: RosterEntry[] = [
-      { ...disabledPlayer, name: "Mario Rossi", state: "cut", slot: "regular", dpeAppliedSeasons: ["2026/27"] },
-      { ...disabledPlayer, name: "MARIO  ROSSI", state: "cut", slot: "regular", dpeAppliedSeasons: ["2026/27", "2027/28"] },
-      { ...disabledPlayer, name: "Altro giocatore", state: "cut", slot: "regular", dpeAppliedSeasons: ["2025/26"] },
-    ];
-    expect(inheritedDpeSeasons(entries, "Mario Rossi")).toEqual(["2026/27", "2027/28"]);
-  });
-
   it("esclude il contratto soltanto dalla prima stagione a concludersi", () => {
     const current = calculateCapSpace({
       entries: entriesForDpeAdjustedCap([disabledPlayer], 0),
@@ -93,7 +84,7 @@ describe("impatto della disabled player exception", () => {
       expect(shouldShowDpeBadge(entry, "2026/27", "free_agency_reopening")).toBe(false);
       expect(shouldShowDpeBadge(entry, "2027/28", "offseason_start")).toBe(false);
     }
-    const signing = { ...disabledPlayer, slot: "regular" as const, dpeAppliedSeasons: inheritedDpeSeasons([applied], applied.name) };
+    const signing = { ...disabledPlayer, slot: "regular" as const };
     expect(shouldShowDpeBadge(signing, "2026/27", "contract_delivery")).toBe(false);
   });
 

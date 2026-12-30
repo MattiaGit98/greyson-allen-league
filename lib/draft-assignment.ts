@@ -34,6 +34,12 @@ export type DraftAssignmentResult = {
   futurePicksAdded: number;
 };
 
+export function draftedPlayerNames(historyEntries: HistoryCompetitionEntry[]) {
+  return new Set(historyEntries.flatMap(({ content }) => content.kind === "draft"
+    ? content.rows.map((row) => normalizePlayerName(row.player)).filter(Boolean)
+    : []));
+}
+
 export function buildDraftAssignment({
   state,
   historyEntries,
@@ -41,7 +47,6 @@ export function buildDraftAssignment({
   pickIndex,
   requestedPlayerName,
   destinationSlot,
-  allowTemporarySlotOverflow = false,
 }: {
   state: EditableLeagueState;
   historyEntries: HistoryCompetitionEntry[];
@@ -49,7 +54,6 @@ export function buildDraftAssignment({
   pickIndex: number;
   requestedPlayerName: string;
   destinationSlot: DraftDestinationSlot;
-  allowTemporarySlotOverflow?: boolean;
 }): DraftAssignmentResult {
   if (!Number.isInteger(pickIndex) || pickIndex < 0) throw new Error("Scelta non valida. Aggiorna la pagina e riprova.");
   const pick = state.draftAssets[pickIndex];
@@ -82,14 +86,14 @@ export function buildDraftAssignment({
   if (state.qualifyingOfferRights.some((right) => normalizePlayerName(right.playerName) === normalizedRequestedName)) {
     throw new Error("Sul giocatore esiste già una qualifying offer.");
   }
+  if (draftedPlayerNames(historyEntries).has(normalizedRequestedName)) {
+    throw new Error("Il giocatore è già stato scelto al draft.");
+  }
   if (!state.teams.some((team) => team.code === pick.teamCode)) throw new Error("La squadra proprietaria della scelta non esiste.");
 
   const slotCounts = draftTeamSlotCounts(state, pick.teamCode);
   const slotErrors = draftSlotAssignmentErrors({ slot: destinationSlot, price, counts: slotCounts, twoWaySlotLimit: state.twoWaySlotLimit });
-  const blockingSlotErrors = allowTemporarySlotOverflow
-    ? slotErrors.filter((error) => !error.startsWith("Lo slot "))
-    : slotErrors;
-  if (blockingSlotErrors.length) throw new Error(blockingSlotErrors.join(" "));
+  if (slotErrors.length) throw new Error(slotErrors.join(" "));
 
   const season = String(draftYear);
   const existingIndex = historyEntries.findIndex((entry) => entry.season === season);
@@ -163,7 +167,7 @@ export function buildDraftAssignment({
   const finalSlotErrors = destinationSlot === "immediate_cut" || destinationSlot === "immediate_release"
     ? []
     : findTeamSlotOverflows(nextState.rosterEntries, pick.teamCode, state).map(slotOverflowMessage);
-  if (!allowTemporarySlotOverflow && finalSlotErrors.length) {
+  if (finalSlotErrors.length) {
     throw new Error(`${finalSlotErrors.join(" ")} Libera prima uno slot adeguato e poi assegna il rookie.`);
   }
 
@@ -264,5 +268,5 @@ function addFutureOrdinaryPicks(draftAssets: EditableLeagueState["draftAssets"],
 }
 
 function normalizePlayerName(value: string) {
-  return value.trim().toLocaleLowerCase("it-IT");
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("it-IT");
 }

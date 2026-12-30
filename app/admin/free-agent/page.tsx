@@ -91,7 +91,7 @@ export default async function FreeAgentPage({ searchParams }: { searchParams: Pr
       {query.error && <p className="notice error">{adminOperationError(query.error, "Operazione non riuscita")}</p>}
       {!freeAgencyOpen && <p className="notice"><strong>Free agency chiusa.</strong> {hasReachedMoment(leagueMoment, "free_agency_end")
         ? "Riaprirà con l’avanzamento alla fase Riapertura free agency."
-        : "Aprirà dopo la consegna dei contratti."}</p>}
+        : "Aprirà dopo la consegna dei contratti."} {roleMinimumChecksApply(activeSeason.season.status, leagueMoment) && "Sono consentite solo le assegnazioni per carenza di ruolo a 1 credito."}</p>}
       {freeAgencyOpen && leagueState.playerListStatus !== "published" && <p className="notice">Pubblica il listone ufficiale per rendere operative le firme dei free agent.</p>}
       <FreeAgentPanel
         phase={freeAgencyOpen ? "regular_season" : "closed"}

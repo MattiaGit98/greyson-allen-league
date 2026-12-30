@@ -37,7 +37,6 @@ export type AdminRosterPlayer = {
   contractStartSeason?: string;
   twoWayPromotionLocked?: boolean;
   playoffTeamOptionUsedSeason?: string;
-  dpeAppliedSeasons?: string[];
   dpeActivatedAfterDeadline?: boolean;
   dpeActivatedAfterAuction?: boolean;
   dpeSeasonEndReintegratedSeasons?: string[];
@@ -179,7 +178,6 @@ export async function getAdminOperationContext(): Promise<AdminOperationContext>
             contractStartSeason: entry.contractStartSeason,
             twoWayPromotionLocked: entry.twoWayPromotionLocked,
             playoffTeamOptionUsedSeason: entry.playoffTeamOptionUsedSeason,
-            dpeAppliedSeasons: entry.dpeAppliedSeasons,
             dpeActivatedAfterDeadline: entry.dpeActivatedAfterDeadline,
             dpeActivatedAfterAuction: entry.dpeActivatedAfterAuction,
             dpeSeasonEndReintegratedSeasons: entry.dpeSeasonEndReintegratedSeasons,

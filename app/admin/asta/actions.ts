@@ -25,7 +25,6 @@ import { contractIncludesTeamOption, slotEligibilityErrors, slotMoveTimingErrors
 import { annualTeamOptionContract, applyStandardContractCut } from "@/lib/team-option-contract";
 import { freeReleaseReasonAvailability } from "@/lib/free-release";
 import { applyFreeRelease } from "@/lib/release-operations";
-import { inheritedDpeSeasons } from "@/lib/dpe-rules";
 import { parseContextualSlotDecisions, resolveContextualSlots, type AppliedContextualSlotOperation } from "@/lib/contextual-slot-resolution";
 import { applyContextualContractCut, contextualStretchYears } from "@/lib/stretch-provision";
 
@@ -128,7 +127,6 @@ export async function purchaseAuctionPlayer(formData: FormData) {
     operation.kind === "move" ? [[operation.playerName, operation.destinationSlot] as const] : []
   )));
 
-  const dpeAppliedSeasons = inheritedDpeSeasons(state.rosterEntries, player.name);
   const contractAtPurchase = auctionContractAtPurchase({
     price,
     acquisition: auctionAcquisition,
@@ -145,7 +143,6 @@ export async function purchaseAuctionPlayer(formData: FormData) {
     buyoutApplied: false,
     auctionAcquisition,
     contractStartSeason: season.name,
-    ...(dpeAppliedSeasons.length ? { dpeAppliedSeasons } : {}),
   };
   const rosterEntries = [
     ...state.rosterEntries.map((entry) => {

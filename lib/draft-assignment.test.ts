@@ -24,6 +24,13 @@ function state(): EditableLeagueState {
 }
 
 describe("assegnazione draft", () => {
+  it.each(["2025", "2026"])("rifiuta anche al salvataggio un giocatore già scelto nel draft %s", (season) => {
+    expect(() => buildDraftAssignment({
+      state: state(), draftYear: 2026, pickIndex: 0, requestedPlayerName: "Rookie Uno", destinationSlot: "regular",
+      historyEntries: [{ season, content: { kind: "draft", rows: [{ pick: "1", team: "BBB", player: " ROOKIE  uno " }] } }],
+    })).toThrow(/già stato scelto al draft/);
+  });
+
   it("propone di default lo slot più basso consentito dal prezzo", () => {
     expect(defaultDraftDestinationForPrice(3)).toBe("g_league");
     expect(defaultDraftDestinationForPrice(7)).toBe("two_way");
@@ -115,7 +122,7 @@ describe("assegnazione draft", () => {
 
   it("blocca il draft anche se il conflitto è in uno slot diverso da quello scelto", () => {
     const input = state();
-    input.rosterEntries = Array.from({ length: 3 }, (_, index) => ({
+    input.rosterEntries = Array.from({ length: 4 }, (_, index) => ({
       name: `Two-way ${index}`,
       role: "G" as const,
       cost: 1,

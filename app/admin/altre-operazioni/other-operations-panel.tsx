@@ -36,7 +36,7 @@ type OperationChoice = { value: Operation; label: string };
 
 const groups: { key: Slot | "cut"; label: string; limit?: number }[] = [
   { key: "regular", label: "Roster", limit: 15 },
-  { key: "two_way", label: "Two-way", limit: 2 },
+  { key: "two_way", label: "Two-way", limit: getRosterSlotLimits().two_way },
   { key: "g_league", label: "G-League", limit: 3 },
   { key: "dpe", label: "Disabled player exception" },
   { key: "cut", label: "Tagliati" },

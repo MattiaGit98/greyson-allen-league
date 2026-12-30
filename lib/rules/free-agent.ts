@@ -1,5 +1,5 @@
 import { validateCapOperation } from "./credits";
-import { validateRoleMinimums, validateSlots, type RoleCounts, type SlotCounts } from "./roster";
+import { roleMinimumDeficits, validateRoleMinimums, validateSlots, type RoleCounts, type SlotCounts } from "./roster";
 import { result } from "./types";
 import { seasonEndYear } from "../season-time";
 
@@ -13,6 +13,8 @@ export function automaticFreeAgentContract(seasonName: string, roleMinimumReplac
 export function evaluateFreeAgentSigning(input: {
   twoWaySlotLimit?: number;
   phase: string;
+  roleMinimumReplacement?: boolean;
+  fromList?: boolean;
   enforceRoleMinimums?: boolean;
   freeAgentThousandLimitApplies?: boolean;
   currentCost: number;
@@ -35,10 +37,12 @@ export function evaluateFreeAgentSigning(input: {
   const errors = [];
   const warnings = [];
 
-  if (input.phase !== "regular_season") {
+  const replacementAvailable = Boolean(input.enforceRoleMinimums && input.fromList && input.price === 1
+    && input.playerRole && roleMinimumDeficits(input.roles)[input.playerRole] > 0);
+  if (input.phase !== "regular_season" && !(input.phase === "closed" && input.roleMinimumReplacement && replacementAvailable)) {
     errors.push({
       code: "FREE_AGENCY_CLOSED",
-      message: "La firma dei free agent è disponibile durante la stagione.",
+      message: "La free agency è chiusa.",
     });
   }
   if (!input.playerSelected) {
@@ -106,6 +110,12 @@ export function evaluateFreeAgentSigning(input: {
     if (cut.slot !== "dpe" && cut.role) rolesAfter[cut.role] -= 1;
   }
   const roleCheck = validateRoleMinimums(rolesAfter, input.enforceRoleMinimums ?? input.phase === "regular_season");
+  if (input.roleMinimumReplacement) {
+    const before = validateRoleMinimums(input.roles, true);
+    if (!replacementAvailable || roleCheck.calculated.missing >= before.calculated.missing) {
+      errors.push({ code: "INVALID_REPLACEMENT", message: "Serve un giocatore del listone da 1 credito che riduca effettivamente la carenza di ruolo." });
+    }
+  }
   errors.push(...slotCheck.errors);
   warnings.push(...cap.errors, ...cap.warnings, ...slotCheck.warnings);
   warnings.push(...roleCheck.errors.map((issue) => ({
@@ -120,6 +130,7 @@ export function evaluateFreeAgentSigning(input: {
       spaceAfter: 1000 - cap.calculated.after,
       slotsAfter,
       rolesAfter,
+      replacementAvailable,
     },
     ["2(a)", "5(a)", "5(e)", (input.freeAgentThousandLimitApplies ?? true) ? "9(c)" : "9(d)", "11(b-c)"],
     errors,

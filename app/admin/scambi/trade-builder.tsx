@@ -60,6 +60,7 @@ type TradeTeam = {
   name: string;
   currentSeasonName: string;
   currentCost: number;
+  provisionalSigningCost?: number;
   futureCosts: { seasonName: string; currentCost: number }[];
   cutPlayerNames: string[];
   stretchContracts: TradeStretchContract[];
@@ -224,6 +225,7 @@ export function TradeBuilder({
     teams: participants.map((team) => ({
       code: team.code,
       currentCost: team.currentCost,
+      provisionalSigningCost: team.provisionalSigningCost,
       futureCosts: team.futureCosts,
       slots: {
         regular: team.players.filter((player) => player.slot === "regular").length,

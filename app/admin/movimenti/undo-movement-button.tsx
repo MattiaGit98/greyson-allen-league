@@ -1,5 +1,7 @@
 "use client";
 
+import { rosterSlotLimits } from "@/lib/roster-slot-limits";
+
 import { useState } from "react";
 import { prepareMovementReversal, revertMovement } from "./actions";
 
@@ -140,6 +142,6 @@ function formatRoles(roles: RoleCounts) {
   return `${roles.G}/5 G · ${roles.A}/5 A · ${roles.C}/3 C`;
 }
 
-function formatSlots(slots: SlotCounts, twoWaySlotLimit = 2) {
+function formatSlots(slots: SlotCounts, twoWaySlotLimit: number = rosterSlotLimits.two_way) {
   return `${slots.regular}/15 · ${slots.two_way}/${twoWaySlotLimit} · ${slots.g_league}/3 · ${slots.dpe} DPE`;
 }

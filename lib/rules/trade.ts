@@ -8,6 +8,7 @@ export type TradePickClause = "none" | "swap" | `protected_top_${number}`;
 export type TradeTeamState = {
   code: string;
   currentCost: number;
+  provisionalSigningCost?: number;
   futureCosts?: { seasonName: string; currentCost: number }[];
   slots: SlotCounts;
   roles: Record<TradeRole, number>;
@@ -522,7 +523,8 @@ export function evaluateTrade(input: {
     const rolesBefore = { ...team.roles };
     const slots = { ...team.slots };
     const roles = { ...team.roles };
-    let costAfter = team.currentCost;
+    // La firma entra nel saldo dello scambio, mai nella soglia di partenza.
+    let costAfter = team.currentCost + (team.provisionalSigningCost ?? 0);
 
     for (const move of input.playerMoves) {
       if (move.fromTeamCode === team.code) {

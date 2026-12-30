@@ -89,9 +89,10 @@ export default async function TradesPage({
       name: team.name,
       stretchContracts: stretchContracts.filter((entry) => entry.teamCode === team.code),
       currentSeasonName: seasonName,
+      provisionalSigningCost: signAndTrade?.signerTeamCode === team.code ? signAndTrade.signingEntry.cost : 0,
       currentCost: 1000 - calculateCapSpace({
-        entries: teamEntries.filter((entry) => (
-          entry.state !== "active" || entry.slot !== "dpe"
+        entries: rawLeagueState.rosterEntries.filter((entry) => (
+          entry.teamCode === team.code && (entry.state !== "active" || entry.slot !== "dpe")
         )),
         seasonName,
         optionSeasonName: seasonName,

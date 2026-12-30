@@ -32,7 +32,7 @@ describe("limiti globali degli slot", () => {
   it("rileva ogni tipo di slot oltre il limite", () => {
     const roster = [
       ...entries("AAA", "regular", 16),
-      ...entries("AAA", "two_way", 3),
+      ...entries("AAA", "two_way", 4),
       ...entries("AAA", "g_league", 4),
       ...entries("AAA", "dpe", 2),
     ];
@@ -48,7 +48,7 @@ describe("limiti globali degli slot", () => {
 
   it("limita il controllo alle squadre coinvolte nell'operazione", () => {
     const before = [...entries("AAA", "regular", 15), ...entries("BBB", "regular", 16)];
-    const after = [...before, ...entries("AAA", "two_way", 3)];
+    const after = [...before, ...entries("AAA", "two_way", 4)];
     const affected = changedSlotTeamCodes(before, after);
     expect(affected).toEqual(["AAA"]);
     expect(findAllSlotOverflows(after, affected).map((item) => item.teamCode)).toEqual(["AAA"]);

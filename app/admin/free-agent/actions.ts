@@ -15,7 +15,6 @@ import { requireCapCompliance } from "@/lib/cap-override";
 import { isUnresolvedTeamOption } from "@/lib/team-option-contract";
 import { legalSlotDestinations, type ManagedRosterSlot } from "@/lib/slot-eligibility";
 import { dpeCountsForRoleMinimums, roleMinimumChecksApply, roleMinimumRecoverySlotErrorForEntries, roleMinimumShortage } from "@/lib/role-minimums";
-import { inheritedDpeSeasons } from "@/lib/dpe-rules";
 import { orderPlayerListByRole } from "@/lib/player-list-order";
 import { parseContextualSlotDecisions, resolveContextualSlots, type AppliedContextualSlotOperation } from "@/lib/contextual-slot-resolution";
 import { applyContextualContractCut, contextualStretchYears } from "@/lib/stretch-provision";
@@ -56,7 +55,6 @@ export async function signFreeAgent(formData: FormData) {
   if (seasonResponse.error || !seasonResponse.data) fail(seasonResponse.error?.message ?? "Nessuna stagione attiva.");
   const moment = leagueMomentFromSeason(seasonResponse.data);
   const activeSeasonName = seasonResponse.data.name;
-  if (!operationWindows.freeAgency(moment)) fail("La free agency non è aperta in questo momento della lega.");
   const state = await loadEditableLeagueState();
   if (state.playerListStatus !== "published") fail("Il listone ufficiale non è ancora pubblicato.");
   if (!state.teams.some((team) => team.code === teamCode)) fail("Squadra non valida.");
@@ -129,7 +127,9 @@ export async function signFreeAgent(formData: FormData) {
   });
   const evaluation = evaluateFreeAgentSigning({
     twoWaySlotLimit: state.twoWaySlotLimit,
-    phase: seasonResponse.data.status,
+    phase: operationWindows.freeAgency(moment) ? seasonResponse.data.status : "closed",
+    roleMinimumReplacement,
+    fromList: playerSource === "list",
     enforceRoleMinimums: roleMinimumChecksApply(seasonResponse.data.status, moment),
     freeAgentThousandLimitApplies: !hasReachedMoment(moment, "free_agency_reopening"),
     currentCost,
@@ -178,7 +178,6 @@ export async function signFreeAgent(formData: FormData) {
     roleMinimumReplacement,
   );
   if (!contract) fail("Annata non valida.");
-  const dpeAppliedSeasons = inheritedDpeSeasons(state.rosterEntries, player.name);
   const rosterEntry: RosterEntry = {
     name: player.name,
     role: player.role === "X" ? undefined : player.role,
@@ -191,7 +190,6 @@ export async function signFreeAgent(formData: FormData) {
     buyoutApplied: false,
     freeAgentSignedSeason: seasonResponse.data.name,
     contractStartSeason: seasonResponse.data.name,
-    ...(dpeAppliedSeasons.length ? { dpeAppliedSeasons } : {}),
   };
   const rosterEntries = [
     ...state.rosterEntries.map((entry) => {

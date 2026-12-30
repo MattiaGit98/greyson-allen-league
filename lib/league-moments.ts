@@ -94,7 +94,6 @@ export const operationWindows = {
   extensions: (moment: LeagueMoment) => !hasReachedMoment(moment, "auction_start"),
   buyout: buyoutWindow,
   earlyTermination: buyoutWindow,
-  freeRelease: (moment: LeagueMoment) => !hasReachedMoment(moment, "free_agency_end"),
   dpeActivation: (moment: LeagueMoment) => (
     (!hasReachedMoment(moment, "auction_start") || hasReachedMoment(moment, "auction_completed"))
     && !hasReachedMoment(moment, "free_agency_end")

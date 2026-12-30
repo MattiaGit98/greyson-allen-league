@@ -23,6 +23,26 @@ const teams: TradeTeamState[] = [
 ];
 
 describe("trade rules", () => {
+  it.each([
+    [1090, 30, true],
+    [1090, 10, false],
+    [1110, 1, true],
+    [1110, 0, false],
+  ] as const)("sign and trade: confronta il saldo finale con il costo reale %i, entrata %i", (before, received, blocked) => {
+    const result = evaluateTrade({
+      phase: "regular_season",
+      teams: [{ ...teams[0], currentCost: before, provisionalSigningCost: 50 }, teams[2]],
+      playerMoves: [
+        { id: "FA", fromTeamCode: "AAA", toTeamCode: "CCC", cost: 50, capCost: 50, role: "C", sourceSlot: "regular", destinationSlot: "regular" },
+        ...(received ? [{ id: "p", fromTeamCode: "CCC", toTeamCode: "AAA", cost: received, capCost: received, role: "C", sourceSlot: "regular", destinationSlot: "regular" } as const] : []),
+      ],
+      pickMoves: [], cuts: [],
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.calculated.teamResults[0]).toMatchObject({ costBefore: before, costAfter: before + received });
+    expect(result.warnings.some(w => w.code === "TRADE_REGULAR_SEASON_CAP_AAA")).toBe(blocked);
+  });
+
   it("applica il limite di 1000 anche agli scambi di rettifica in asta", () => {
     const result = evaluateTrade({
       phase: "auction", adminCorrection: true, tradesOpen: false,

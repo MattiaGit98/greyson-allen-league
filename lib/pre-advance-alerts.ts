@@ -19,6 +19,7 @@ import {
 import { annualTeamOptionExpiryYear, isRookieExtensionDecisionDue } from "./team-option-contract";
 import { freeReleaseReasonAvailability } from "./free-release";
 import { getRosterSlotLimits } from "./roster-slot-limits";
+import { entriesForDpeAdjustedCap } from "./dpe-rules";
 
 export type PreAdvanceAlertTone = "blocker" | "warning" | "info";
 
@@ -245,7 +246,7 @@ export function buildPreAdvanceChecklist(input: {
       tone: "info",
       title: "Il prossimo avanzamento chiude gli scambi",
       message: "La DPE resta esercitabile fino alla Chiusura free agency della prima fase. Si apre il reintegro anticipato delle sole DPE esercitate dal Termine asta e prima della trade deadline.",
-      article: "Art. 12(a); Art. 13(a)",
+      article: "Art. 12(a,d); Art. 13(a)",
       href: "/admin/scambi",
       actionLabel: "Controlla gli scambi",
     });
@@ -289,6 +290,7 @@ export function buildPreAdvanceChecklist(input: {
       title: "Verifica gli utilizzi G-League nei playoff prima della riapertura free agency",
       message: "La segnalazione è facoltativa: registra soltanto i giocatori effettivamente utilizzati nei playoff. Dopo l'avanzamento non sarà più possibile.",
       items: groupPlayerEntries(unmarkedOptions),
+      article: "Art. 11(j)",
       href: "/admin/team-option",
       actionLabel: "Controlla i contratti da rookie",
     });
@@ -483,17 +485,14 @@ function addStructuralAlerts(
       title: "Team salary futuro oltre 1000 crediti",
       message: "Il regolamento non ammette eccezioni: riduci il team salary futuro prima di avanzare.",
       items: futureCapIssues,
-      article: "Art. 9(d)",
+      article: "Art. 9(e)",
       href: "/admin/altre-operazioni",
       actionLabel: "Riduci il cap",
     });
   }
 
   const currentCapIssues = state.teams.flatMap((team) => {
-    const entries = state.rosterEntries.filter((entry) => (
-      entry.teamCode === team.code
-      && (!hasReachedMoment(currentMoment, "auction_completed") || entry.state !== "active" || entry.slot !== "dpe")
-    ));
+    const entries = entriesForDpeAdjustedCap(state.rosterEntries.filter((entry) => entry.teamCode === team.code), 0);
     const space = calculateCapSpace({
       entries,
       seasonName,

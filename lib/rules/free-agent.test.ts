@@ -17,6 +17,28 @@ const baseInput = {
 };
 
 describe("evaluateFreeAgentSigning", () => {
+  const replacement = {
+    ...baseInput, phase: "closed", enforceRoleMinimums: true, roleMinimumReplacement: true,
+    fromList: true, currentCost: 1100, price: 1, roles: { G: 4, A: 5, C: 5 },
+    slots: { ...baseInput.slots, regular: 14 },
+  };
+
+  it("a mercato chiuso consente il recupero del ruolo a 1 credito anche oltre cap", () => {
+    const check = evaluateFreeAgentSigning(replacement);
+    expect(check.valid).toBe(true);
+    expect(check.calculated.costAfter).toBe(1101);
+    expect(automaticFreeAgentContract("2026/27", true)).toBe("27");
+  });
+
+  it.each([
+    { roleMinimumReplacement: false }, { enforceRoleMinimums: false }, { price: 2 },
+    { fromList: false }, { playerRole: "A" as const }, { playerAlreadyOwned: true },
+    { qualifyingOfferActive: true }, { roles: baseInput.roles },
+    { cutRole: "A" as const, cutSlot: "regular" as const },
+  ])("a mercato chiuso blocca assegnazioni non idonee: %j", (change) => {
+    expect(evaluateFreeAgentSigning({ ...replacement, ...change }).valid).toBe(false);
+  });
+
   it("valuta il cap dopo la stretch contestuale e mostra lo spazio precedente originale", () => {
     const result = evaluateFreeAgentSigning({
       ...baseInput,
