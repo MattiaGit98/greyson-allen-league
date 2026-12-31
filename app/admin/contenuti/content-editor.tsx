@@ -9,6 +9,7 @@ import {
   cupGroupValidationErrors,
   cupTeamResult,
   emptyBracketMatch,
+  resizeBracketStage,
   formatCompetitionNumber,
   playoffFinalMatch,
   playoffFinalMatchCountError,
@@ -260,13 +261,14 @@ function BracketEditor({
     });
   }
 
-  function resizeStage(stageIndex: number, count: number) {
-    updateStage(stageIndex, (stage) => ({
-      ...stage,
-      matches: count > stage.matches.length
-        ? [...stage.matches, ...Array.from({ length: count - stage.matches.length }, emptyBracketMatch)]
-        : stage.matches.slice(0, count),
-    }));
+  function resizeStage(stageIndex: number, count: number, collective: boolean) {
+    const stage = content.stages[stageIndex];
+    const next = resizeBracketStage(stage, count, collective);
+    const removed = stage.matches.flatMap((match) => match.teams).slice(collective ? Math.max(2, count) : count * 2);
+    const losesWins = stage.matches.some((match, i) => match.winnerIndex !== undefined && next.matches[i]?.winnerIndex !== match.winnerIndex);
+    if ((losesWins || removed.some((slot) => slot.teamCode || slot.score || slot.homeAdvantage))
+      && !window.confirm("Il cambio di formato rimuoverà dati o vittorie già inseriti in questo turno. Continuare?")) return;
+    updateStage(stageIndex, () => next);
   }
 
   function moveStage(stageIndex: number, direction: -1 | 1) {
@@ -277,7 +279,7 @@ function BracketEditor({
     onChange({ ...content, stages });
   }
 
-  function updateSlot(stageIndex: number, matchIndex: number, teamIndex: 0 | 1, patch: Partial<BracketTeamSlot>) {
+  function updateSlot(stageIndex: number, matchIndex: number, teamIndex: number, patch: Partial<BracketTeamSlot>) {
     updateMatch(stageIndex, matchIndex, (match) => updateBracketTeam(match, teamIndex, patch));
   }
 
@@ -295,27 +297,34 @@ function BracketEditor({
           <section className="bracket-admin-stage" key={stageIndex}>
             <div className="bracket-admin-stage-head">
               <label><span>Nome colonna</span><input value={stage.name} onChange={(event) => updateStage(stageIndex, (current) => ({ ...current, name: event.target.value }))} /></label>
-              <label><span>Incontri</span><select value={stage.matches.length} onChange={(event) => resizeStage(stageIndex, Number(event.target.value))}>{Array.from({ length: 16 }, (_, index) => index + 1).map((count) => <option value={count} key={count}>{count}</option>)}</select></label>
+              <label><span>{stage.collective ? "Squadre" : "Incontri"}</span>
+                <select value={stage.collective ? stage.matches[0].teams.length : stage.matches.length} onChange={(event) => resizeStage(stageIndex, Number(event.target.value), !!stage.collective)}>
+                  {Array.from({ length: 16 }, (_, i) => i + 1).filter((n) => !stage.collective || n >= 2).map((n) => <option value={n} key={n}>{n}</option>)}
+                </select>
+              </label>
               <div className="bracket-stage-actions">
                 <button type="button" onClick={() => moveStage(stageIndex, -1)} disabled={stageIndex === 0} aria-label="Sposta colonna a sinistra">←</button>
                 <button type="button" onClick={() => moveStage(stageIndex, 1)} disabled={stageIndex === content.stages.length - 1} aria-label="Sposta colonna a destra">→</button>
                 <button className="remove" type="button" onClick={() => onChange({ ...content, stages: content.stages.filter((_, index) => index !== stageIndex) })} disabled={content.stages.length === 1} aria-label="Elimina colonna">×</button>
               </div>
+              <label className="bracket-collective">
+                <input type="checkbox" checked={!!stage.collective} onChange={(event) => resizeStage(stageIndex,
+                  stage.collective ? Math.ceil(stage.matches[0].teams.length / 2) : stage.matches.length, event.target.checked)} />
+                Turno complessivo
+              </label>
             </div>
             <div className="bracket-admin-matches">
               {stage.matches.map((match, matchIndex) => (
                 <article className="bracket-admin-match" key={matchIndex}>
-                  <span>Incontro {matchIndex + 1}</span>
-                  {([0, 1] as const).map((teamIndex) => {
-                    const slot = match.teams[teamIndex];
-                    const opponentCode = match.teams[teamIndex === 0 ? 1 : 0].teamCode;
+                  <span>{stage.collective ? "Incontro unico" : `Incontro ${matchIndex + 1}`}</span>
+                  {match.teams.map((slot, teamIndex) => {
                     const isWinner = match.winnerIndex === teamIndex;
                     return (
                       <div className={`bracket-admin-team bracket-admin-team-current${isWinner ? " is-winner" : ""}`} key={teamIndex}>
                         <select value={slot.teamCode ?? ""} onChange={(event) => updateSlot(stageIndex, matchIndex, teamIndex, { teamCode: event.target.value || null })} aria-label={`Squadra ${teamIndex + 1}`}>
                           <option value="">Da definire</option>
                           <option value={bracketUnknownTeamCode}>X</option>
-                          {teams.map((team) => <option value={team.code} disabled={team.code === opponentCode} key={team.code}>{team.name}</option>)}
+                          {teams.map((team) => <option value={team.code} disabled={match.teams.some((other, i) => i !== teamIndex && other.teamCode === team.code)} key={team.code}>{team.name}</option>)}
                         </select>
                         <input className="bracket-score-input" value={slot.score} onChange={(event) => updateSlot(stageIndex, matchIndex, teamIndex, { score: event.target.value })} placeholder="Punti" aria-label={`Punteggio squadra ${teamIndex + 1}`} />
                         <label className="home-advantage-toggle"><input type="checkbox" checked={slot.homeAdvantage} onChange={(event) => updateSlot(stageIndex, matchIndex, teamIndex, { homeAdvantage: event.target.checked })} /><span>Casa</span></label>

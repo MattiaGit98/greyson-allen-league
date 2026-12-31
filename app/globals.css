@@ -609,6 +609,8 @@ form[data-live-submitting="true"] button, form[data-live-submitting="true"] inpu
 .bracket-stage-actions button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,255,255,.13); color: white; cursor: pointer; font-size: 13px; }
 .bracket-stage-actions button.remove { color: #f7d9ce; font-size: 18px; }
 .bracket-stage-actions button:disabled { opacity: .25; cursor: not-allowed; }
+.bracket-admin-stage-head .bracket-collective { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; color: white; font-size: 11px; font-weight: 700; cursor: pointer; min-height: 28px; }
+.bracket-admin-stage-head .bracket-collective input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--lime); cursor: pointer; }
 .bracket-admin-matches { display: grid; gap: 9px; padding: 11px; }
 .bracket-admin-match { overflow: hidden; border: 1px solid #cfd3c8; border-radius: 10px; background: white; }
 .bracket-admin-match > span { display: block; padding: 7px 9px; background: #f0f1e9; color: var(--muted); font-size: 7px; font-weight: 900; text-transform: uppercase; letter-spacing: .07em; }

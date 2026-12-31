@@ -6,13 +6,14 @@ import {
   initialCompetitionName,
   visibleHomepageCompetition,
   normalizeCompetitionContent,
+  resizeBracketStage,
   sortedCupTeams,
   updateBracketTeam,
   withBracketWinner,
   type CompetitionTeam,
   type CupGroupContent,
 } from "./competitions";
-import { normalizeHistoryEntryContent } from "./history-competitions";
+import { displayedHistoryBracketWinner, normalizeHistoryEntryContent } from "./history-competitions";
 
 const teams: CompetitionTeam[] = [
   { code: "AAA", name: "Alfa" },
@@ -93,6 +94,39 @@ describe("gestione classifiche", () => {
     );
 
     expect(content?.kind === "bracket" ? content.stages[0]?.matches[0]?.teams[0]?.teamCode : null).toBe("X");
+  });
+});
+
+describe("turno complessivo", () => {
+  it("prepara quattro incontri e una finale unica a quattro per i nuovi All Star Game", () => {
+    const board = defaultCompetitionMap(14)["All Star Game"];
+    if (board.kind !== "bracket") throw new Error();
+    expect(board.stages.map(stage => stage.matches.map(match => match.teams.length))).toEqual([[2, 2, 2, 2], [4]]);
+    expect(board.stages[1].collective).toBe(true);
+  });
+
+  it.each(["All Star Game", "Playoff", "Tabellone coppa", "Conference League"] as const)("salva otto partecipanti e un unico Win in %s", (name) => {
+    const stage = resizeBracketStage({ name: "Finale", matches: Array.from({ length: 8 }, emptyBracketMatch) }, 8, true);
+    const codes = Array.from({ length: 8 }, (_, i) => "T" + i);
+    const match = codes.reduce((current, teamCode, i) => updateBracketTeam(current, i, { teamCode, score: String(i) }), stage.matches[0]);
+    stage.matches[0] = withBracketWinner(withBracketWinner(match, 1), 7);
+    const board = { kind: "bracket", stages: [stage] };
+    expect(normalizeCompetitionContent(name, JSON.parse(JSON.stringify(board)), codes)).toEqual(board);
+    expect(stage.matches).toHaveLength(1);
+    expect(stage.matches[0].winnerIndex).toBe(7);
+    expect(resizeBracketStage(stage, 4, true).matches[0].winnerIndex).toBeUndefined();
+    expect(resizeBracketStage(stage, 4, false).matches.flatMap(m => m.teams)).toEqual(match.teams);
+  });
+
+  it("conserva nello storico tutti i punteggi e rispetta anche la mancata scelta del vincitore", () => {
+    const slots = ["A", "B", "C", "D"].map((teamName, i) => ({ teamName, score: String(i), homeAdvantage: false }));
+    for (const winnerIndex of [3, null]) {
+      const input = { kind: "bracket", stages: [{ name: "Finale", collective: true, matches: [{ teams: slots, winnerIndex }] }] };
+      const saved = normalizeHistoryEntryContent("All Star Game", input);
+      expect(saved).toEqual(input);
+      if (saved?.kind !== "bracket") throw new Error();
+      expect(displayedHistoryBracketWinner(saved.stages[0].matches[0])).toBe(winnerIndex ?? undefined);
+    }
   });
 });
 

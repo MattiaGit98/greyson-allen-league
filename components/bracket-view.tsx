@@ -1,5 +1,5 @@
 export type BracketTeam = { name: string; score: string; homeAdvantage?: boolean };
-export type BracketMatch = { teams: BracketTeam[]; winnerIndex?: 0 | 1 };
+export type BracketMatch = { teams: BracketTeam[]; winnerIndex?: number };
 export type BracketStage = { name: string; matches: BracketMatch[] };
 
 export function BracketView({ stages }: { stages: BracketStage[] }) {
@@ -12,8 +12,7 @@ export function BracketView({ stages }: { stages: BracketStage[] }) {
             <div className="bracket-matches">
               {stage.matches.map((match, matchIndex) => (
                 <article className="bracket-match" key={`${stage.name}-${matchIndex}`}>
-                  {[0, 1].map((teamIndex) => {
-                    const team = match.teams[teamIndex];
+                  {match.teams.map((team, teamIndex) => {
                     return (
                       <div className={team ? "" : "empty"} key={teamIndex}>
                         <span>

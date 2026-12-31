@@ -64,13 +64,14 @@ function currentBracketToHistory(
     kind: "bracket",
     stages: source.stages.map((stage) => ({
       name: stage.name,
+      ...(stage.collective ? { collective: true as const } : {}),
       matches: stage.matches.map((match) => ({
         winnerIndex: match.winnerIndex ?? null,
         teams: match.teams.map((slot) => ({
           teamName: slot.teamCode ? teamByCode.get(slot.teamCode) ?? slot.teamCode : "",
           score: slot.score,
           homeAdvantage: slot.homeAdvantage,
-        })) as HistoryBracketContent["stages"][number]["matches"][number]["teams"],
+        })),
       })),
     })),
   };

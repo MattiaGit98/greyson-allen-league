@@ -35,8 +35,8 @@ export type BracketTeamSlot = {
   score: string;
   homeAdvantage: boolean;
 };
-export type BracketMatchContent = { teams: [BracketTeamSlot, BracketTeamSlot]; winnerIndex?: 0 | 1 };
-export type BracketStageContent = { name: string; matches: BracketMatchContent[] };
+export type BracketMatchContent = { teams: BracketTeamSlot[]; winnerIndex?: number };
+export type BracketStageContent = { name: string; collective?: true; matches: BracketMatchContent[] };
 export type BracketContent = { kind: "bracket"; stages: BracketStageContent[] };
 export type CompetitionContent = RankingContent | CupGroupContent | BracketContent;
 export type CompetitionContentMap = Record<CompetitionName, CompetitionContent>;
@@ -54,7 +54,6 @@ const defaultStages: Record<string, Array<[string, number]>> = {
   "Tabellone coppa": [["Quarti di finale", 4], ["Semifinali", 2], ["Finale", 1]],
   Playoff: [["Play-in", 3], ["Quarti di finale", 4], ["Semifinali", 2], ["Finale", 1]],
   "Conference League": [["Qualificazioni", 3], ["Quarti di finale", 4], ["Semifinali", 2], ["Finale", 1]],
-  "All Star Game": [["Quarti di finale", 4], ["Semifinali", 2], ["Finale", 1]],
 };
 
 export function emptyBracketSlot(): BracketTeamSlot {
@@ -63,6 +62,23 @@ export function emptyBracketSlot(): BracketTeamSlot {
 
 export function emptyBracketMatch(): BracketMatchContent {
   return { teams: [emptyBracketSlot(), emptyBracketSlot()] };
+}
+
+export function resizeBracketStage(stage: BracketStageContent, count: number, collective: boolean): BracketStageContent {
+  const slots = stage.matches.flatMap((match) => match.teams);
+  if (collective) {
+    const teams = Array.from({ length: Math.max(2, count) }, (_, i) => slots[i] ?? emptyBracketSlot());
+    const winner = stage.matches.length === 1 ? stage.matches[0].winnerIndex : undefined;
+    return { name: stage.name, collective: true, matches: [withBracketWinner({ teams }, winner)] };
+  }
+  return {
+    name: stage.name,
+    matches: Array.from({ length: count }, (_, i) => {
+      if (!stage.collective) return stage.matches[i] ?? emptyBracketMatch();
+      const teams = [slots[2 * i] ?? emptyBracketSlot(), slots[2 * i + 1] ?? emptyBracketSlot()];
+      return withBracketWinner({ teams }, count === 1 ? stage.matches[0].winnerIndex : undefined);
+    }),
+  };
 }
 
 export const playoffFinalMatchCountError = "L’ultimo turno del tabellone Playoff (la colonna più a destra) deve contenere una sola partita.";
@@ -74,7 +90,7 @@ export function playoffFinalMatch(content: CompetitionContent): BracketMatchCont
 
 export function updateBracketTeam(
   match: BracketMatchContent,
-  index: 0 | 1,
+  index: number,
   patch: Partial<BracketTeamSlot>,
 ): BracketMatchContent {
   const teams: BracketMatchContent["teams"] = [...match.teams];
@@ -84,8 +100,8 @@ export function updateBracketTeam(
 
 export function withBracketWinner(match: BracketMatchContent, candidate: unknown): BracketMatchContent {
   const { teams } = match;
-  if (candidate === 0 || candidate === 1) {
-    const code = teams[candidate].teamCode;
+  if (typeof candidate === "number" && Number.isInteger(candidate)) {
+    const code = teams[candidate]?.teamCode;
     if (code && code !== bracketUnknownTeamCode) return { teams, winnerIndex: candidate };
   }
   return { teams };
@@ -94,6 +110,12 @@ export function withBracketWinner(match: BracketMatchContent, candidate: unknown
 export function defaultCompetitionContent(name: CompetitionName, teamCount: number): CompetitionContent {
   if (name === "Girone coppa") return { kind: "cup_group", rounds: 5, results: {} };
   if (bracketCompetitionNames.has(name)) {
+    if (name === "All Star Game") {
+      return { kind: "bracket", stages: [
+        { name: "Primo turno", matches: Array.from({ length: 4 }, emptyBracketMatch) },
+        resizeBracketStage({ name: "Finale", matches: [] }, 4, true),
+      ] };
+    }
     return {
       kind: "bracket",
       stages: (defaultStages[name] ?? [["Turno", 1]]).map(([stageName, matches]) => ({
@@ -142,14 +164,16 @@ export function normalizeCompetitionContent(
     const validBracketCodes = new Set([...validTeamCodes, bracketUnknownTeamCode]);
     const stages = value.stages.slice(0, 12).map((rawStage) => {
       const stage = asRecord(rawStage);
+      const collective = stage?.collective === true;
       const matches = Array.isArray(stage?.matches) ? stage.matches.slice(0, 20) : [];
       return {
         name: cleanText(stage?.name, 80) || "Turno",
-        matches: matches.map((rawMatch): BracketMatchContent => {
+        ...(collective ? { collective: true as const } : {}),
+        matches: (collective ? [matches[0]] : matches).map((rawMatch): BracketMatchContent => {
           const match = asRecord(rawMatch);
           const slots = Array.isArray(match?.teams) ? match.teams : [];
           return withBracketWinner({
-            teams: [0, 1].map((index): BracketTeamSlot => {
+            teams: Array.from({ length: collective ? Math.max(2, Math.min(16, slots.length)) : 2 }, (_, index): BracketTeamSlot => {
               const slot = asRecord(slots[index]);
               const code = cleanText(slot?.teamCode, 20);
               return {
@@ -157,7 +181,7 @@ export function normalizeCompetitionContent(
                 score: cleanText(slot?.score, 30),
                 homeAdvantage: slot?.homeAdvantage === true,
               };
-            }) as [BracketTeamSlot, BracketTeamSlot],
+            }),
           }, match?.winnerIndex);
         }),
       };
